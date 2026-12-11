@@ -4,7 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/di/injection.dart';
 import '../core/themes/sales_theme.dart';
-import 'sales_home_screen.dart';
+import '../ui/routes/app_router.dart';
+import '../ui/state/app_ui_state_controller.dart';
+import '../ui/widgets/global_error_controller.dart';
 
 class SalesApp extends StatefulWidget {
   const SalesApp({super.key, this.initialThemeMode});
@@ -18,53 +20,46 @@ class SalesApp extends StatefulWidget {
 }
 
 class _SalesAppState extends State<SalesApp> {
-  static const _themeModeKey = 'sales.theme_mode';
-
   late final SalesTheme _theme;
-  Locale _locale = const Locale('ar');
-  late ThemeMode _themeMode;
+  late final AppUiStateController _uiState;
+  late final AppRouter _appRouter;
+  late final GlobalErrorController _errorController;
 
   @override
   void initState() {
     super.initState();
     _theme = sl<SalesTheme>();
-    _themeMode = widget.initialThemeMode ?? _readThemeMode();
+    final preferences = sl<SharedPreferences>();
+    _uiState = AppUiStateController(
+      preferences: preferences,
+      initialThemeMode: widget.initialThemeMode,
+    );
+    _uiState.addListener(_onUiStateChanged);
+    _errorController = GlobalErrorController();
+    _appRouter = AppRouter(
+      uiState: _uiState,
+      sessionController: sl(),
+      errorController: _errorController,
+    );
   }
 
-  ThemeMode _readThemeMode() {
-    if (!sl.isRegistered<SharedPreferences>()) return ThemeMode.system;
-    return switch (sl<SharedPreferences>().getString(_themeModeKey)) {
-      'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
-    };
-  }
+  void _onUiStateChanged() => setState(() {});
 
-  void _persistThemeMode(ThemeMode mode) {
-    if (!sl.isRegistered<SharedPreferences>()) return;
-    sl<SharedPreferences>().setString(_themeModeKey, mode.name);
-  }
-
-  void _toggleLocale() {
-    setState(() {
-      _locale = _locale.languageCode == 'ar'
-          ? const Locale('en')
-          : const Locale('ar');
-    });
-  }
-
-  void _toggleTheme(bool isDark) {
-    final next = isDark ? ThemeMode.light : ThemeMode.dark;
-    setState(() => _themeMode = next);
-    _persistThemeMode(next);
+  @override
+  void dispose() {
+    _uiState.removeListener(_onUiStateChanged);
+    _appRouter.router.dispose();
+    _errorController.dispose();
+    _uiState.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Sales Sector',
       debugShowCheckedModeBanner: false,
-      locale: _locale,
+      locale: _uiState.locale,
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -73,13 +68,8 @@ class _SalesAppState extends State<SalesApp> {
       ],
       theme: _theme.light,
       darkTheme: _theme.dark,
-      themeMode: _themeMode,
-      home: SalesHomeScreen(
-        theme: _theme,
-        locale: _locale,
-        onToggleLocale: _toggleLocale,
-        onToggleTheme: _toggleTheme,
-      ),
+      themeMode: _uiState.themeMode,
+      routerConfig: _appRouter.router,
     );
   }
 }

@@ -1,5 +1,9 @@
 # المرحلة `P1` — البنية التحتية، `AppShell` الموحد، التوجيه `GoRouter`، وحارس الجلسة `SCR-001`
 
+- **الحالة:** `Approved / معتمدة`
+- **تاريخ الاعتماد:** `2026-12-11`
+- **التحقق:** اجتياز 21 اختبارًا، وتحليل ملفات المرحلة بلا أخطاء أو تحذيرات.
+
 - **المرجع الرئيسي:** [`docs/stitch_ui_integration_impl_plan.md`](../../stitch_ui_integration_impl_plan.md)
 - **المصادر المعمارية:** [`docs/ux/03-information-architecture.md`](../../ux/03-information-architecture.md)، [`docs/ux/04-navigation-and-flows.md`](../../ux/04-navigation-and-flows.md)، [`docs/ux/05-screen-specifications.md`](../../ux/05-screen-specifications.md) (`UX-SCR-001`)
 
@@ -21,9 +25,9 @@
    4. تشغيل `flutter test test/theme_test.dart` و`flutter analyze lib/core/themes/`.
 5. **الاعتماديات:** لا شيء.
 6. **معايير القبول:**
-   - [ ] توفر `SalesThemeTokens.of(context)` جميع الألوان والمسافات والأبعاد اللازمة للشاشات والـ Shell في وضعي `Light` و`Dark`.
-   - [ ] نجاح `flutter test test/theme_test.dart` دون أخطاء.
-   - [ ] نجاح `flutter analyze lib/core/themes/` بصفر تحذيرات أو أخطاء.
+   - [x] توفر `SalesThemeTokens.of(context)` جميع الألوان والمسافات والأبعاد اللازمة للشاشات والـ Shell في وضعي `Light` و`Dark`.
+   - [x] نجاح `flutter test test/theme_test.dart` دون أخطاء.
+   - [x] نجاح `flutter analyze lib/core/themes/` بصفر تحذيرات أو أخطاء.
 
 ---
 
@@ -45,10 +49,10 @@
    4. التأكد من استبعاد الوجهات غير المدعومة (`GAP-012` audit logs, `GAP-013` admin/DLQ) من القائمة الجانبية وفق `03-information-architecture.md`.
 5. **الاعتماديات:** `P1-01`.
 6. **معايير القبول:**
-   - [ ] يعرض `AppShell` المجموعات الأربع والوجهات العشر المطابقة لـ `03-information-architecture.md` باللغتين `ar` و`en`.
-   - [ ] يتبدل التخطيط تلقائيًا بين Expanded (`>= 1280px`) وRail (`1024–1279px`) وDrawer (`< 1024px`).
-   - [ ] لا يحتوي `lib/ui/layouts/` على أي ألوان أو مسافات صلبة خارج `SalesThemeTokens`.
-   - [ ] نجاح `flutter analyze lib/ui/layouts/`.
+   - [x] يعرض `AppShell` المجموعات الأربع والوجهات العشر المطابقة لـ `03-information-architecture.md` باللغتين `ar` و`en`.
+   - [x] يتبدل التخطيط تلقائيًا بين Expanded (`>= 1280px`) وRail (`1024–1279px`) وDrawer (`< 1024px`).
+   - [x] لا يحتوي `lib/ui/layouts/` على أي ألوان أو مسافات صلبة خارج `SalesThemeTokens`.
+   - [x] نجاح `flutter analyze lib/ui/layouts/`.
 
 ---
 
@@ -80,10 +84,10 @@
 5. **الاعتماديات:** `P1-02`.
 6. **ملاحظة التوازي:** تتقاطع هذه المهمة مع `P1-04` عند واجهة `SessionScopeGuard`؛ يجب تثبيت توقيع `SessionScopeGuard` و`redirect` قبل بدء التنفيذ المتوازي.
 7. **معايير القبول:**
-   - [ ] تغطي شجرة `GoRouter` جميع المسارات `UX-NAV-002`..`UX-NAV-011` وتعيد التوجيه من `/` إلى `/reports`.
-   - [ ] تعمل روابط `AppSidebar` للانتقال بين جميع المسارات مع تحديث المسار النشط في الـ URL والـ Sidebar.
-   - [ ] يدعم `onExit` في المسارات ذات النماذج منع الخروج العرضي عند وجود تعديلات غير محفوظة.
-   - [ ] نجاح `flutter analyze lib/ui/routes/`.
+   - [x] تغطي شجرة `GoRouter` جميع المسارات `UX-NAV-002`..`UX-NAV-011` وتعيد التوجيه من `/` إلى `/reports`.
+   - [x] تعمل روابط `AppSidebar` للانتقال بين جميع المسارات مع تحديث المسار النشط في الـ URL والـ Sidebar.
+   - [x] يدعم `onExit` في المسارات ذات النماذج منع الخروج العرضي عند وجود تعديلات غير محفوظة.
+   - [x] نجاح `flutter analyze lib/ui/routes/`.
 
 ---
 
@@ -105,10 +109,10 @@
 5. **الاعتماديات:** `P1-01`، `P1-02`.
 6. **ملاحظة التوازي:** يمكن تنفيذها بالتوازي مع `P1-03` بعد تثبيت واجهة `SessionScopeGuard`. تتطلب مراجعة مستقلة (`G6`) لأنها تمس المصادقة والوصول.
 7. **معايير القبول:**
-   - [ ] إطلاق `SessionEvent.expired` يعرض `SessionExpiredModalOverlay` فوق `AppShell` دون تدمير حالة الشاشة المفتوحة.
-   - [ ] يعرض `GlobalErrorAlertBanner` رمز `correlation_id` مع زر نسخ يعمل فعليًا.
-   - [ ] لا تُحفظ أي مسودات نماذج في `SharedPreferences` التزامًا بـ `UX-DEC-005`.
-   - [ ] اجتياز اختبار الويدجت الخاص بـ `SCR-001` و`flutter analyze`.
+   - [x] إطلاق `SessionEvent.expired` يعرض `SessionExpiredModalOverlay` فوق `AppShell` دون تدمير حالة الشاشة المفتوحة.
+   - [x] يعرض `GlobalErrorAlertBanner` رمز `correlation_id` مع زر نسخ يعمل فعليًا.
+   - [x] لا تُحفظ أي مسودات نماذج في `SharedPreferences` التزامًا بـ `UX-DEC-005`.
+   - [x] اجتياز اختبار الويدجت الخاص بـ `SCR-001` و`flutter analyze`.
 
 ---
 
@@ -126,7 +130,7 @@
    4. تشغيل `flutter test test/widget_test.dart` وتحديثه إذا كان يختبر `SalesHomeScreen` القديمة.
 5. **الاعتماديات:** `P1-03`، `P1-04`.
 6. **معايير القبول:**
-   - [ ] يقلع التطبيق عبر `MaterialApp.router` ويعرض `/reports` داخل `AppShell` الموحد.
-   - [ ] تبديل اللغة (`ar` <-> `en`) يغير اتجاه الواجهة (`RTL` <-> `LTR`) وتسميات `AppShell` فورًا.
-   - [ ] تبديل المظهر (`Light` <-> `Dark`) يغير الثيم ويحفظ التفضيل في `SharedPreferences`.
-   - [ ] نجاح `flutter analyze` و`flutter test`.
+   - [x] يقلع التطبيق عبر `MaterialApp.router` ويعرض `/reports` داخل `AppShell` الموحد.
+   - [x] تبديل اللغة (`ar` <-> `en`) يغير اتجاه الواجهة (`RTL` <-> `LTR`) وتسميات `AppShell` فورًا.
+   - [x] تبديل المظهر (`Light` <-> `Dark`) يغير الثيم ويحفظ التفضيل في `SharedPreferences`.
+   - [x] نجاح `flutter analyze` و`flutter test`.

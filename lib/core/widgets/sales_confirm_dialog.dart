@@ -122,5 +122,7 @@ class SalesConfirmDialog extends StatelessWidget {
     SalesStatusTone.info => Icons.info_outline,
     SalesStatusTone.success => Icons.check_circle_outline,
     SalesStatusTone.neutral => Icons.help_outline,
+    SalesStatusTone.pending => Icons.schedule_outlined,
+    SalesStatusTone.reconciliationRequired => Icons.sync_problem_outlined,
   };
 }

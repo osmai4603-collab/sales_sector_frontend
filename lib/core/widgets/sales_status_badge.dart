@@ -27,6 +27,8 @@ class SalesStatusBadge extends StatelessWidget {
       SalesStatusTone.success => Icons.check_circle_outline,
       SalesStatusTone.warning => Icons.warning_amber_rounded,
       SalesStatusTone.danger => Icons.error_outline,
+      SalesStatusTone.pending => Icons.schedule_outlined,
+      SalesStatusTone.reconciliationRequired => Icons.sync_problem_outlined,
     };
   }
 

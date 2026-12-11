@@ -4,7 +4,15 @@ import 'package:flutter/material.dart';
 ///
 /// The design specification requires status colours to always be paired with an
 /// icon and a text label, never used as a colour-only signal.
-enum SalesStatusTone { neutral, info, success, warning, danger }
+enum SalesStatusTone {
+  neutral,
+  info,
+  success,
+  warning,
+  danger,
+  pending,
+  reconciliationRequired,
+}
 
 /// Layout density modes from `docs/ux/design.md`.
 ///
@@ -217,6 +225,8 @@ final class SalesColors {
     SalesStatusTone.success => successBg,
     SalesStatusTone.warning => warningBg,
     SalesStatusTone.danger => dangerBg,
+    SalesStatusTone.pending => warningBg,
+    SalesStatusTone.reconciliationRequired => dangerBg,
   };
 
   Color statusForeground(SalesStatusTone tone) => switch (tone) {
@@ -225,6 +235,8 @@ final class SalesColors {
     SalesStatusTone.success => successFg,
     SalesStatusTone.warning => warningFg,
     SalesStatusTone.danger => dangerFg,
+    SalesStatusTone.pending => warningFg,
+    SalesStatusTone.reconciliationRequired => dangerFg,
   };
 
   static SalesColors lerp(SalesColors a, SalesColors b, double t) {
