@@ -6,6 +6,10 @@ import '../layouts/app_shell.dart';
 import '../state/app_ui_state_controller.dart';
 import '../widgets/dirty_form_guard.dart';
 import '../widgets/global_error_controller.dart';
+import '../layouts/session_scope_guard.dart';
+import '../screens/reports/reports_screen.dart';
+import '../screens/catalog/product_catalog_screen.dart';
+import '../screens/pricing/pricing_simulator_screen.dart';
 import 'app_routes.dart';
 
 class AppRouter {
@@ -42,13 +46,26 @@ class AppRouter {
           GoRoute(
             path: AppRoutes.reports,
             name: AppRouteNames.reports,
-            builder: (context, state) => _PlaceholderScreen(
-              route: AppRoutes.reports,
-              titleAr: 'التقارير والعمليات',
-              titleEn: 'Sales Operations & Aging Reports',
-              uiState: uiState,
-              details: _reportsQueryDetails(state),
-            ),
+            builder: (context, state) {
+              final params = state.uri.queryParameters;
+              final tab = switch (params['tab']) {
+                'backlog' => ReportsTab.backlog,
+                'aging' => ReportsTab.aging,
+                _ => ReportsTab.summary,
+              };
+              final page = int.tryParse(params['page'] ?? '');
+              final pageSize = int.tryParse(params['page_size'] ?? '');
+              return ReportsScreen(
+                initialTab: tab,
+                initialFrom: params['from'],
+                initialTo: params['to'],
+                initialPage: page != null && page > 0 ? page : 1,
+                initialPageSize:
+                    pageSize != null && pageSize > 0 && pageSize <= 200
+                    ? pageSize
+                    : 50,
+              );
+            },
           ),
           GoRoute(
             path: AppRoutes.customers,
@@ -74,33 +91,22 @@ class AppRouter {
           GoRoute(
             path: AppRoutes.products,
             name: AppRouteNames.products,
-            builder: (context, state) => _PlaceholderScreen(
-              route: AppRoutes.products,
-              titleAr: 'كتالوج المنتجات',
-              titleEn: 'Product Catalog',
-              uiState: uiState,
+            builder: (context, state) => ProductCatalogScreen(
+              canCreate: const SessionScope().roles.contains('sales.modify'),
             ),
           ),
           GoRoute(
             path: AppRoutes.productDetail,
             name: AppRouteNames.productDetail,
-            builder: (context, state) => _PlaceholderScreen(
-              route: AppRoutes.productDetail,
-              titleAr: 'تفاصيل المنتج',
-              titleEn: 'Product Details',
-              uiState: uiState,
-              details: {'id': state.pathParameters['id'] ?? ''},
+            builder: (context, state) => ProductCatalogScreen(
+              initialProductId: state.pathParameters['id'],
+              canCreate: const SessionScope().roles.contains('sales.modify'),
             ),
           ),
           GoRoute(
             path: AppRoutes.pricingSimulator,
             name: AppRouteNames.pricingSimulator,
-            builder: (context, state) => _PlaceholderScreen(
-              route: AppRoutes.pricingSimulator,
-              titleAr: 'حاسبة التسعير',
-              titleEn: 'Pricing Simulator',
-              uiState: uiState,
-            ),
+            builder: (context, state) => const PricingSimulatorScreen(),
           ),
           _guardedRoute(
             path: AppRoutes.quotations,
@@ -166,14 +172,6 @@ class AppRouter {
         uiState: uiState,
       ),
     );
-  }
-
-  Map<String, String> _reportsQueryDetails(GoRouterState state) {
-    return {
-      for (final key in const ['tab', 'from', 'to', 'page', 'page_size'])
-        if (state.uri.queryParameters[key] != null)
-          key: state.uri.queryParameters[key]!,
-    };
   }
 
   Map<String, String> _deliveryQueryDetails(GoRouterState state) {

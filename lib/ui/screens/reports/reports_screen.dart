@@ -1,0 +1,171 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/themes/design_tokens.dart';
+import '../../../core/widgets/sales_widgets.dart';
+import 'tabs/commercial_aging_tab.dart';
+import 'tabs/fulfillment_backlog_tab.dart';
+import 'tabs/sales_summary_tab.dart';
+
+enum ReportsTab { summary, backlog, aging }
+
+class ReportsScreen extends StatefulWidget {
+  const ReportsScreen({
+    super.key,
+    this.initialTab = ReportsTab.summary,
+    this.initialFrom,
+    this.initialTo,
+    this.initialPage = 1,
+    this.initialPageSize = 50,
+  });
+
+  final ReportsTab initialTab;
+  final String? initialFrom;
+  final String? initialTo;
+  final int initialPage;
+  final int initialPageSize;
+
+  @override
+  State<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends State<ReportsScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late ReportsTab _selectedTab;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTab = widget.initialTab;
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTab.index,
+    );
+    _tabController.addListener(_onTabChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant ReportsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab &&
+        _tabController.index != widget.initialTab.index) {
+      _tabController.animateTo(widget.initialTab.index);
+      _selectedTab = widget.initialTab;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_onTabChanged);
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  void _onTabChanged() {
+    if (_tabController.indexIsChanging) return;
+    final tab = ReportsTab.values[_tabController.index];
+    if (_selectedTab == tab) return;
+    setState(() => _selectedTab = tab);
+    final uri = Uri(path: '/reports', queryParameters: {'tab': tab.name});
+    context.go(uri.toString());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SalesThemeTokens.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: SalesLayout.maxContentWidth,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.all(tokens.spacing.medium),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isArabic
+                                ? 'التقارير والعمليات'
+                                : 'Sales Operations & Aging Reports',
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          SizedBox(height: tokens.spacing.extraSmall),
+                          Text(
+                            isArabic
+                                ? 'متابعة المبيعات والتزامات التنفيذ والذمم'
+                                : 'Monitor sales, fulfillment, and receivables',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() {}),
+                      icon: const Icon(Icons.refresh),
+                      label: Text(isArabic ? 'تحديث يدوي' : 'Refresh'),
+                    ),
+                    SizedBox(width: tokens.spacing.small),
+                    TextButton(
+                      onPressed: () => context.go('/products'),
+                      child: Text(isArabic ? 'المنتجات' : 'Products'),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go('/orders'),
+                      child: Text(isArabic ? 'الأوامر' : 'Orders'),
+                    ),
+                  ],
+                ),
+              ),
+              SalesNoticeBanner(
+                tone: SalesStatusTone.info,
+                title: isArabic
+                    ? 'تنبيه حداثة البيانات'
+                    : 'Data freshness notice',
+                message: isArabic
+                    ? 'قد يتأخر عرض الإسقاط غير المتزامن لبضع دقائق.'
+                    : 'Asynchronous projection data may be a few minutes stale.',
+              ),
+              TabBar(
+                controller: _tabController,
+                tabs: [
+                  Tab(text: isArabic ? 'ملخص المبيعات' : 'Sales summary'),
+                  Tab(
+                    text: isArabic ? 'متأخرات التنفيذ' : 'Fulfillment backlog',
+                  ),
+                  Tab(text: isArabic ? 'أعمار الديون' : 'Commercial aging'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    SalesSummaryTab(
+                      initialFrom: widget.initialFrom,
+                      initialTo: widget.initialTo,
+                    ),
+                    const FulfillmentBacklogTab(),
+                    CommercialAgingTab(
+                      initialPage: widget.initialPage,
+                      initialPageSize: widget.initialPageSize,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

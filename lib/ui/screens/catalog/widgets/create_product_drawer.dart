@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/themes/design_tokens.dart';
+import '../../../../core/widgets/sales_widgets.dart';
+
+class CreateProductDrawer extends StatefulWidget {
+  const CreateProductDrawer({super.key, required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  State<CreateProductDrawer> createState() => _CreateProductDrawerState();
+}
+
+typedef CreateProductSlideOverDrawer = CreateProductDrawer;
+
+class _CreateProductDrawerState extends State<CreateProductDrawer> {
+  final _formKey = GlobalKey<FormState>();
+  final _skuController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _baseUomController = TextEditingController();
+  final _taxController = TextEditingController();
+  bool _isSellable = true;
+  bool _dirty = false;
+
+  @override
+  void dispose() {
+    _skuController.dispose();
+    _nameController.dispose();
+    _baseUomController.dispose();
+    _taxController.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _confirmClose() async {
+    if (!_dirty) return true;
+    return SalesConfirmDialog.show(
+      context,
+      title: 'Discard draft?',
+      message: 'The unsaved product draft will be lost.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+    );
+  }
+
+  Future<void> _close() async {
+    if (await _confirmClose()) widget.onClose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SalesThemeTokens.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        await _close();
+      },
+      child: Material(
+        elevation: 8,
+        color: tokens.colors.bgSurface,
+        child: SizedBox(
+          width: 420,
+          child: SafeArea(
+            child: Form(
+              key: _formKey,
+              onChanged: () => _dirty = true,
+              child: ListView(
+                padding: EdgeInsets.all(tokens.spacing.medium),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          isArabic ? 'إنشاء منتج' : 'Create product',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _close,
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  SalesNoticeBanner(
+                    tone: SalesStatusTone.info,
+                    title: 'GAP-002',
+                    message: isArabic
+                        ? 'معرف وحدة القياس الأساسي مطلوب وقد يختلف عن تعريفات UOM المتاحة.'
+                        : 'A Base UOM ID is required and may differ from available UOM definitions.',
+                  ),
+                  SizedBox(height: tokens.spacing.small),
+                  TextFormField(
+                    controller: _skuController,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(labelText: 'SKU'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Required'
+                        : null,
+                  ),
+                  SizedBox(height: tokens.spacing.small),
+                  TextFormField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Name / الاسم',
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Required'
+                        : null,
+                  ),
+                  SizedBox(height: tokens.spacing.small),
+                  TextFormField(
+                    controller: _baseUomController,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(labelText: 'BaseUOMID'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'BaseUOMID is required'
+                        : null,
+                  ),
+                  SizedBox(height: tokens.spacing.small),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(isArabic ? 'قابل للبيع' : 'IsSellable'),
+                    value: _isSellable,
+                    onChanged: (value) => setState(() {
+                      _isSellable = value;
+                      _dirty = true;
+                    }),
+                  ),
+                  TextFormField(
+                    controller: _taxController,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(labelText: 'TaxCode'),
+                    validator: (value) {
+                      if (_isSellable &&
+                          (value == null || value.trim().isEmpty)) {
+                        return 'TaxCode is required when IsSellable is true';
+                      }
+                      return null;
+                    },
+                  ),
+                  SizedBox(height: tokens.spacing.largeMedium),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _close,
+                          child: Text(isArabic ? 'إلغاء' : 'Cancel'),
+                        ),
+                      ),
+                      SizedBox(width: tokens.spacing.small),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () {
+                            if (_formKey.currentState?.validate() ?? false) {
+                              _dirty = false;
+                              widget.onClose();
+                            }
+                          },
+                          child: Text(isArabic ? 'حفظ' : 'Save'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
