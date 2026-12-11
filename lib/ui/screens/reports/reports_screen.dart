@@ -78,20 +78,22 @@ class _ReportsScreenState extends State<ReportsScreen>
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: SalesLayout.maxContentWidth,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.all(tokens.spacing.medium),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) => Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: SalesLayout.maxContentWidth,
+              minHeight: constraints.maxHeight,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.all(tokens.spacing.medium),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final heading = Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -108,61 +110,86 @@ class _ReportsScreenState extends State<ReportsScreen>
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => setState(() {}),
-                      icon: const Icon(Icons.refresh),
-                      label: Text(isArabic ? 'تحديث يدوي' : 'Refresh'),
-                    ),
-                    SizedBox(width: tokens.spacing.small),
-                    TextButton(
-                      onPressed: () => context.go('/products'),
-                      child: Text(isArabic ? 'المنتجات' : 'Products'),
-                    ),
-                    TextButton(
-                      onPressed: () => context.go('/orders'),
-                      child: Text(isArabic ? 'الأوامر' : 'Orders'),
-                    ),
-                  ],
-                ),
-              ),
-              SalesNoticeBanner(
-                tone: SalesStatusTone.info,
-                title: isArabic
-                    ? 'تنبيه حداثة البيانات'
-                    : 'Data freshness notice',
-                message: isArabic
-                    ? 'قد يتأخر عرض الإسقاط غير المتزامن لبضع دقائق.'
-                    : 'Asynchronous projection data may be a few minutes stale.',
-              ),
-              TabBar(
-                controller: _tabController,
-                tabs: [
-                  Tab(text: isArabic ? 'ملخص المبيعات' : 'Sales summary'),
-                  Tab(
-                    text: isArabic ? 'متأخرات التنفيذ' : 'Fulfillment backlog',
+                      );
+                      final actions = Wrap(
+                        spacing: tokens.spacing.small,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => setState(() {}),
+                            icon: const Icon(Icons.refresh),
+                            label: Text(isArabic ? 'تحديث يدوي' : 'Refresh'),
+                          ),
+                          TextButton(
+                            onPressed: () => context.go('/products'),
+                            child: Text(isArabic ? 'المنتجات' : 'Products'),
+                          ),
+                          TextButton(
+                            onPressed: () => context.go('/orders'),
+                            child: Text(isArabic ? 'الأوامر' : 'Orders'),
+                          ),
+                        ],
+                      );
+
+                      if (constraints.maxWidth <
+                          SalesLayout.compactBreakpoint) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            heading,
+                            SizedBox(height: tokens.spacing.small),
+                            actions,
+                          ],
+                        );
+                      }
+
+                      return Row(
+                        children: [
+                          Expanded(child: heading),
+                          actions,
+                        ],
+                      );
+                    },
                   ),
-                  Tab(text: isArabic ? 'أعمار الديون' : 'Commercial aging'),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
+                ),
+                SalesNoticeBanner(
+                  tone: SalesStatusTone.info,
+                  title: isArabic
+                      ? 'تنبيه حداثة البيانات'
+                      : 'Data freshness notice',
+                  message: isArabic
+                      ? 'قد يتأخر عرض الإسقاط غير المتزامن لبضع دقائق.'
+                      : 'Asynchronous projection data may be a few minutes stale.',
+                ),
+                TabBar(
                   controller: _tabController,
-                  children: [
-                    SalesSummaryTab(
-                      initialFrom: widget.initialFrom,
-                      initialTo: widget.initialTo,
+                  tabs: [
+                    Tab(text: isArabic ? 'ملخص المبيعات' : 'Sales summary'),
+                    Tab(
+                      text: isArabic
+                          ? 'متأخرات التنفيذ'
+                          : 'Fulfillment backlog',
                     ),
-                    const FulfillmentBacklogTab(),
-                    CommercialAgingTab(
-                      initialPage: widget.initialPage,
-                      initialPageSize: widget.initialPageSize,
-                    ),
+                    Tab(text: isArabic ? 'أعمار الديون' : 'Commercial aging'),
                   ],
                 ),
-              ),
-            ],
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      SalesSummaryTab(
+                        initialFrom: widget.initialFrom,
+                        initialTo: widget.initialTo,
+                      ),
+                      const FulfillmentBacklogTab(),
+                      CommercialAgingTab(
+                        initialPage: widget.initialPage,
+                        initialPageSize: widget.initialPageSize,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
