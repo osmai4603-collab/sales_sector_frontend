@@ -1,6 +1,4 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../core/network/session_controller.dart';
 import '../layouts/app_shell.dart';
 import '../state/app_ui_state_controller.dart';
@@ -15,6 +13,8 @@ import '../screens/quotations/quotations_screen.dart';
 import '../screens/orders/sales_orders_screen.dart';
 import '../screens/deliveries/delivery_recording_screen.dart';
 import '../screens/invoicing/invoicing_screen.dart';
+import '../screens/payments/payments_screen.dart';
+import '../screens/returns/sales_returns_screen.dart';
 import 'app_routes.dart';
 
 class AppRouter {
@@ -137,89 +137,25 @@ class AppRouter {
               currentUserId: const SessionScope().userId,
             ),
           ),
-          _guardedRoute(
+          GoRoute(
             path: AppRoutes.payments,
             name: AppRouteNames.payments,
-            titleAr: 'المدفوعات والاسترداد',
-            titleEn: 'Payments & Refunds',
+            onExit: (context, state) => dirtyFormGuard.confirmExit(context),
+            builder: (context, state) => PaymentsScreen(
+              dirtyFormGuard: dirtyFormGuard,
+              canModifySales: const SessionScope().roles.contains(
+                'sales.modify',
+              ),
+            ),
           ),
-          _guardedRoute(
+          GoRoute(
             path: AppRoutes.returns,
             name: AppRouteNames.returns,
-            titleAr: 'مرتجعات المبيعات',
-            titleEn: 'Sales Returns',
+            onExit: (context, state) => dirtyFormGuard.confirmExit(context),
+            builder: (context, state) => const SalesReturnsScreen(),
           ),
         ],
       ),
     ],
   );
-
-  GoRoute _guardedRoute({
-    required String path,
-    required String name,
-    required String titleAr,
-    required String titleEn,
-  }) {
-    return GoRoute(
-      path: path,
-      name: name,
-      onExit: (context, state) => dirtyFormGuard.confirmExit(context),
-      builder: (context, state) => _PlaceholderScreen(
-        route: path,
-        titleAr: titleAr,
-        titleEn: titleEn,
-        uiState: uiState,
-      ),
-    );
-  }
-}
-
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({
-    required this.route,
-    required this.titleAr,
-    required this.titleEn,
-    required this.uiState,
-  });
-
-  final String route;
-  final String titleAr;
-  final String titleEn;
-  final AppUiStateController uiState;
-
-  @override
-  Widget build(BuildContext context) {
-    final isArabic = uiState.locale.languageCode == 'ar';
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Card(
-            margin: const EdgeInsets.all(24),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isArabic ? titleAr : titleEn,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    isArabic
-                        ? 'هذه الشاشة مؤقتة وستكتمل في المراحل التالية.'
-                        : 'This screen is a placeholder until the next implementation phases.',
-                  ),
-                  const SizedBox(height: 8),
-                  SelectableText(route),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

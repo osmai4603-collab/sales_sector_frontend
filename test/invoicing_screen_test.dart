@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sales_sector_frontend/core/themes/sales_core_theme.dart';
 import 'package:sales_sector_frontend/ui/screens/invoicing/invoicing_screen.dart';
+import 'package:sales_sector_frontend/ui/screens/payments/payments_screen.dart';
+import 'package:sales_sector_frontend/ui/screens/returns/sales_returns_screen.dart';
 import 'package:sales_sector_frontend/core/widgets/sales_action_button.dart';
 
 void main() {
@@ -122,7 +124,7 @@ void main() {
     await tester.ensureVisible(paymentsLink);
     await tester.tap(paymentsLink);
     await tester.pumpAndSettle();
-    expect(find.text('Payments route'), findsOneWidget);
+    expect(find.text('Payments & refunds'), findsOneWidget);
 
     tester
         .state<_InvoicingTestAppState>(find.byType(_InvoicingTestApp))
@@ -133,7 +135,7 @@ void main() {
     await tester.ensureVisible(returnsLink);
     await tester.tap(returnsLink);
     await tester.pumpAndSettle();
-    expect(find.text('Returns route'), findsOneWidget);
+    expect(find.text('Sales returns'), findsOneWidget);
 
     await tester.binding.setSurfaceSize(null);
   });
@@ -181,12 +183,12 @@ class _InvoicingTestAppState extends State<_InvoicingTestApp> {
       GoRoute(
         path: '/payments',
         builder: (context, state) =>
-            const Scaffold(body: Center(child: Text('Payments route'))),
+            const Scaffold(body: PaymentsScreen()),
       ),
       GoRoute(
         path: '/returns',
         builder: (context, state) =>
-            const Scaffold(body: Center(child: Text('Returns route'))),
+            const Scaffold(body: SalesReturnsScreen()),
       ),
     ],
   );

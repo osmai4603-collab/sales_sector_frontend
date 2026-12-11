@@ -1,5 +1,9 @@
 # المرحلة `P4` — تضمين وإعادة هيكلة الشاشات المحجوبة جزئيًا (`Partially Blocked`: `SCR-009`, `SCR-011`)
 
+- **الحالة:** `Approved / معتمدة`
+- **تاريخ الاعتماد:** 2026-12-11
+- **التحقق:** نجاح 53 اختبارًا في `flutter test`، ونجاح `flutter analyze` على مجلدي P4 وموجّه التطبيق دون ملاحظات. أظهر التحليل الشامل للمستودع 7 ملاحظات معلوماتية في ملفات خارج نطاق P4.
+
 - **المرجع الرئيسي:** [`docs/stitch_ui_integration_impl_plan.md`](../../stitch_ui_integration_impl_plan.md)
 - **المصادر المعمارية:** [`docs/ux/04-navigation-and-flows.md`](../../ux/04-navigation-and-flows.md) (`UX-JNY-006`, `UX-JNY-007`)، [`docs/ux/05-screen-specifications.md`](../../ux/05-screen-specifications.md)
 
@@ -22,9 +26,9 @@
 5. **الاعتماديات:** `P1` (اعتماد المرحلة)، `P3-05`.
 6. **ملاحظة التوازي:** آمنة للتوازي مع `P4-02` في مجلد `lib/ui/screens/payments/`.
 7. **معايير القبول:**
-   - [ ] زر `AllocatePayment` معطل وموضح بشارة/تنبيه `GAP-009` دون كسر تدفق تسجيل الدفع أو الاسترداد.
-   - [ ] تتحقق الواجهة من `amount > 0` و`refund <= refundable balance`.
-   - [ ] نجاح `flutter analyze lib/ui/screens/payments/`.
+   - [x] زر `AllocatePayment` معطل وموضح بشارة/تنبيه `GAP-009` دون كسر تدفق تسجيل الدفع أو الاسترداد.
+   - [x] تتحقق الواجهة من `amount > 0` و`refund <= refundable balance`.
+   - [x] نجاح `flutter analyze lib/ui/screens/payments/`.
 
 ---
 
@@ -43,6 +47,6 @@
 5. **الاعتماديات:** `P1` (اعتماد المرحلة)، `P3-05`.
 6. **ملاحظة التوازي:** آمنة للتوازي مع `P4-01` في مجلد `lib/ui/screens/returns/`.
 7. **معايير القبول:**
-   - [ ] يعرض Stepper المراحل الأربع بأيقونات ونصوص (`WCAG 1.4.1`) وإشعار `CreditNote` التلقائي عند `Completed`.
-   - [ ] إجراء `RejectReturn` معطل وموثق بوضوح (`GAP-008`).
-   - [ ] نجاح `flutter analyze lib/ui/screens/returns/`.
+   - [x] يعرض Stepper المراحل الأربع بأيقونات ونصوص (`WCAG 1.4.1`) وإشعار `CreditNote` التلقائي عند `Completed`.
+   - [x] إجراء `RejectReturn` معطل وموثق بوضوح (`GAP-008`).
+   - [x] نجاح `flutter analyze lib/ui/screens/returns/`.

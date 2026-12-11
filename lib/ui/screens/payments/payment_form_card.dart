@@ -1,0 +1,304 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../../../core/themes/design_tokens.dart';
+import '../../../core/widgets/sales_action_button.dart';
+import '../../../core/widgets/sales_monetary_field.dart';
+
+enum PaymentType { payment, advance }
+
+typedef PaymentSubmitHandler =
+    Future<void> Function(
+      PaymentType type,
+      String customerName,
+      double amount,
+      String idempotencyKey,
+    );
+
+class PaymentFormCard extends StatefulWidget {
+  const PaymentFormCard({
+    super.key,
+    required this.onSubmit,
+    this.onDirtyChanged,
+    this.enabled = true,
+    this.isArabic = false,
+    this.currency = 'YER',
+  });
+
+  final PaymentSubmitHandler onSubmit;
+  final ValueChanged<bool>? onDirtyChanged;
+  final bool enabled;
+  final bool isArabic;
+  final String currency;
+
+  @override
+  State<PaymentFormCard> createState() => _PaymentFormCardState();
+}
+
+class _PaymentFormCardState extends State<PaymentFormCard> {
+  final _formKey = GlobalKey<FormState>();
+  final _amountController = TextEditingController();
+  final _idempotencyKeyController = TextEditingController();
+  PaymentType _type = PaymentType.payment;
+  String _customer = 'Al-Ufuq Industrial Supplies Est.';
+  String? _idempotencyKey;
+  bool _isSubmitting = false;
+  String? _feedback;
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _idempotencyKeyController.dispose();
+    super.dispose();
+  }
+
+  String _newIdempotencyKey() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0'));
+    final value = hex.join();
+    return '${value.substring(0, 8)}-${value.substring(8, 12)}-'
+        '${value.substring(12, 16)}-${value.substring(16, 20)}-'
+        '${value.substring(20)}';
+  }
+
+  Future<void> _submit() async {
+    if (!widget.enabled ||
+        _isSubmitting ||
+        !(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    final amount = double.parse(_amountController.text);
+    final key = _newIdempotencyKey();
+    setState(() {
+      _isSubmitting = true;
+      _idempotencyKey = key;
+      _idempotencyKeyController.text = key;
+      _feedback = null;
+    });
+
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await widget.onSubmit(_type, _customer, amount, key);
+      if (!mounted) return;
+      setState(() {
+        _amountController.clear();
+        _feedback = widget.isArabic
+            ? 'تم تسجيل العملية محليًا للمعاينة فقط.'
+            : 'Payment recorded locally for preview only.';
+      });
+      widget.onDirtyChanged?.call(false);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  String? _validateAmount(String? value) {
+    final amount = double.tryParse(value ?? '');
+    if (amount == null || amount <= 0) {
+      return widget.isArabic
+          ? 'أدخل مبلغًا أكبر من صفر.'
+          : 'Enter an amount greater than zero.';
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SalesThemeTokens.of(context);
+    final isArabic = widget.isArabic;
+    final canEdit = widget.enabled && !_isSubmitting;
+    final gap = tokens.spacing.medium;
+
+    return _PaymentCardSurface(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isArabic ? 'تسجيل دفعة أو مقدمة' : 'Record payment or advance',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            SizedBox(height: gap),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final stacked = constraints.maxWidth < 640;
+                final customerField = DropdownButtonFormField<String>(
+                  initialValue: _customer,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: isArabic ? 'العميل' : 'Customer',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'Al-Ufuq Industrial Supplies Est.',
+                      child: Text(
+                        'Al-Ufuq Industrial Supplies Est.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Al-Nukhba Trading & Contracting Co.',
+                      child: Text(
+                        'Al-Nukhba Trading & Contracting Co.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  onChanged: canEdit
+                      ? (value) {
+                          if (value != null) {
+                            setState(() => _customer = value);
+                            widget.onDirtyChanged?.call(true);
+                          }
+                        }
+                      : null,
+                );
+                final typeField = DropdownButtonFormField<PaymentType>(
+                  initialValue: _type,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: isArabic ? 'نوع العملية' : 'Payment type',
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: PaymentType.payment,
+                      child: Text(isArabic ? 'دفعة' : 'Payment'),
+                    ),
+                    DropdownMenuItem(
+                      value: PaymentType.advance,
+                      child: Text(isArabic ? 'دفعة مقدمة' : 'Advance'),
+                    ),
+                  ],
+                  onChanged: canEdit
+                      ? (value) {
+                          if (value != null) {
+                            setState(() => _type = value);
+                            widget.onDirtyChanged?.call(true);
+                          }
+                        }
+                      : null,
+                );
+                final amountField = SalesMonetaryField(
+                  key: const ValueKey('payment-amount'),
+                  controller: _amountController,
+                  label: isArabic ? 'المبلغ' : 'Amount',
+                  currency: widget.currency,
+                  validator: _validateAmount,
+                  enabled: canEdit,
+                  isRequired: true,
+                  onChanged: (_) => widget.onDirtyChanged?.call(true),
+                );
+
+                if (stacked) {
+                  return Column(
+                    children: [
+                      customerField,
+                      SizedBox(height: gap),
+                      typeField,
+                      SizedBox(height: gap),
+                      amountField,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: customerField),
+                    SizedBox(width: gap),
+                    Expanded(child: typeField),
+                    SizedBox(width: gap),
+                    Expanded(child: amountField),
+                  ],
+                );
+              },
+            ),
+            SizedBox(height: gap),
+            if (_idempotencyKey != null) ...[
+              TextFormField(
+                key: const ValueKey('payment-idempotency-key'),
+                controller: _idempotencyKeyController,
+                readOnly: true,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
+                style: tokens.numericStyle,
+                decoration: InputDecoration(
+                  labelText: 'idempotency_key',
+                  helperText: isArabic
+                      ? 'مفتاح محلي فريد لهذه المحاولة.'
+                      : 'Unique local key for this payment attempt.',
+                ),
+              ),
+              SizedBox(height: gap),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isArabic
+                        ? 'ينشأ مفتاح جديد لكل محاولة تسجيل.'
+                        : 'A fresh key is generated for each submission attempt.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: tokens.colors.textSecondary,
+                    ),
+                  ),
+                ),
+                SalesActionButton(
+                  key: const ValueKey('payment-submit'),
+                  label: _type == PaymentType.advance
+                      ? (isArabic ? 'تسجيل المقدمة' : 'Record advance')
+                      : (isArabic ? 'تسجيل الدفعة' : 'Record payment'),
+                  icon: Icons.add_card_outlined,
+                  loading: _isSubmitting,
+                  onPressed: canEdit ? _submit : null,
+                  disabledReason: widget.enabled
+                      ? null
+                      : (isArabic
+                            ? 'يتطلب هذا الإجراء صلاحية sales.modify.'
+                            : 'This action requires the sales.modify permission.'),
+                ),
+              ],
+            ),
+            if (_feedback != null) ...[
+              SizedBox(height: tokens.spacing.small),
+              Text(
+                _feedback!,
+                key: const ValueKey('payment-feedback'),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: tokens.colors.successFg),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentCardSurface extends StatelessWidget {
+  const _PaymentCardSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SalesThemeTokens.of(context);
+    return Container(
+      padding: EdgeInsets.all(tokens.spacing.medium),
+      decoration: BoxDecoration(
+        color: tokens.colors.bgSurface,
+        border: Border.all(color: tokens.colors.borderDefault),
+        borderRadius: tokens.radii.controlRadius,
+      ),
+      child: child,
+    );
+  }
+}

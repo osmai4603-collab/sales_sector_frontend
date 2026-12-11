@@ -14,7 +14,7 @@ void main() {
     await sl.reset();
   });
 
-  testWidgets('orders, delivery, and invoicing use AppShell routes', (
+  testWidgets('O2C screens use AppShell routes and link to invoices', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1000));
@@ -45,6 +45,30 @@ void main() {
     await tester.tap(invoicingNavigation);
     await tester.pumpAndSettle();
     expect(find.text('الفواتير وإشعارات التسوية'), findsWidgets);
+    expect(find.text('INV-2026-00312'), findsWidgets);
+
+    final paymentsNavigation = find.text('المدفوعات والاسترداد').first;
+    await tester.ensureVisible(paymentsNavigation);
+    await tester.tap(paymentsNavigation);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('payments-back-to-invoices')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('payments-back-to-invoices')));
+    await tester.pumpAndSettle();
+    expect(find.text('INV-2026-00312'), findsWidgets);
+
+    final returnsNavigation = find.text('مرتجعات المبيعات').first;
+    await tester.ensureVisible(returnsNavigation);
+    await tester.tap(returnsNavigation);
+    await tester.pumpAndSettle();
+    expect(find.text('مرتجعات المبيعات'), findsWidgets);
+    final creditNoteLink = find.byKey(const ValueKey('returns-invoices-link'));
+    await tester.ensureVisible(creditNoteLink);
+    await tester.tap(creditNoteLink);
+    await tester.pumpAndSettle();
     expect(find.text('INV-2026-00312'), findsWidgets);
 
     await tester.binding.setSurfaceSize(null);
