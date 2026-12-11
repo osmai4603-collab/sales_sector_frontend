@@ -10,6 +10,11 @@ import '../layouts/session_scope_guard.dart';
 import '../screens/reports/reports_screen.dart';
 import '../screens/catalog/product_catalog_screen.dart';
 import '../screens/pricing/pricing_simulator_screen.dart';
+import '../screens/customers/customers_screen.dart';
+import '../screens/quotations/quotations_screen.dart';
+import '../screens/orders/sales_orders_screen.dart';
+import '../screens/deliveries/delivery_recording_screen.dart';
+import '../screens/invoicing/invoicing_screen.dart';
 import 'app_routes.dart';
 
 class AppRouter {
@@ -70,22 +75,16 @@ class AppRouter {
           GoRoute(
             path: AppRoutes.customers,
             name: AppRouteNames.customers,
-            builder: (context, state) => _PlaceholderScreen(
-              route: AppRoutes.customers,
-              titleAr: 'العملاء',
-              titleEn: 'Customers',
-              uiState: uiState,
+            builder: (context, state) => CustomersScreen(
+              canCreate: const SessionScope().roles.contains('sales.modify'),
             ),
           ),
           GoRoute(
             path: AppRoutes.customerDetail,
             name: AppRouteNames.customerDetail,
-            builder: (context, state) => _PlaceholderScreen(
-              route: AppRoutes.customerDetail,
-              titleAr: 'تفاصيل العميل',
-              titleEn: 'Customer Details',
-              uiState: uiState,
-              details: {'id': state.pathParameters['id'] ?? ''},
+            builder: (context, state) => CustomersScreen(
+              initialCustomerId: state.pathParameters['id'],
+              canCreate: const SessionScope().roles.contains('sales.modify'),
             ),
           ),
           GoRoute(
@@ -108,35 +107,35 @@ class AppRouter {
             name: AppRouteNames.pricingSimulator,
             builder: (context, state) => const PricingSimulatorScreen(),
           ),
-          _guardedRoute(
+          GoRoute(
             path: AppRoutes.quotations,
             name: AppRouteNames.quotations,
-            titleAr: 'عروض الأسعار',
-            titleEn: 'Quotations',
+            onExit: (context, state) => dirtyFormGuard.confirmExit(context),
+            builder: (context, state) =>
+                QuotationsScreen(dirtyFormGuard: dirtyFormGuard),
           ),
-          _guardedRoute(
+          GoRoute(
             path: AppRoutes.orders,
             name: AppRouteNames.orders,
-            titleAr: 'أوامر البيع والاعتمادات',
-            titleEn: 'Sales Orders & Approvals',
+            builder: (context, state) => SalesOrdersScreen(
+              initialOrderId: state.uri.queryParameters['order_id'],
+              currentUserId: const SessionScope().userId,
+            ),
           ),
           GoRoute(
             path: AppRoutes.deliveriesNew,
             name: AppRouteNames.deliveriesNew,
             onExit: (context, state) => dirtyFormGuard.confirmExit(context),
-            builder: (context, state) => _PlaceholderScreen(
-              route: AppRoutes.deliveriesNew,
-              titleAr: 'تسجيل التسليم',
-              titleEn: 'Delivery Recording',
-              uiState: uiState,
-              details: _deliveryQueryDetails(state),
+            builder: (context, state) => DeliveryRecordingScreen(
+              initialOrderId: state.uri.queryParameters['order_id'],
             ),
           ),
-          _guardedRoute(
+          GoRoute(
             path: AppRoutes.invoices,
             name: AppRouteNames.invoices,
-            titleAr: 'الفواتير وإشعارات التسوية',
-            titleEn: 'Invoicing & Adjustment Notes',
+            builder: (context, state) => InvoicingScreen(
+              currentUserId: const SessionScope().userId,
+            ),
           ),
           _guardedRoute(
             path: AppRoutes.payments,
@@ -173,11 +172,6 @@ class AppRouter {
       ),
     );
   }
-
-  Map<String, String> _deliveryQueryDetails(GoRouterState state) {
-    final orderId = state.uri.queryParameters['order_id'];
-    return orderId == null ? const {} : {'order_id': orderId};
-  }
 }
 
 class _PlaceholderScreen extends StatelessWidget {
@@ -186,14 +180,12 @@ class _PlaceholderScreen extends StatelessWidget {
     required this.titleAr,
     required this.titleEn,
     required this.uiState,
-    this.details = const {},
   });
 
   final String route;
   final String titleAr;
   final String titleEn;
   final AppUiStateController uiState;
-  final Map<String, String> details;
 
   @override
   Widget build(BuildContext context) {
@@ -222,10 +214,6 @@ class _PlaceholderScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   SelectableText(route),
-                  for (final entry in details.entries) ...[
-                    const SizedBox(height: 8),
-                    Text('${entry.key}: ${entry.value}'),
-                  ],
                 ],
               ),
             ),
