@@ -1,0 +1,296 @@
+<!DOCTYPE html><html lang="ar" dir="rtl" class><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام المبيعات والتدفق النقدي — حالات انتهاء الجلسة وتنبيهات الأخطاء</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F6F8FA',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1F2328',
+        'light-on-surface-secondary': '#57606A',
+        'light-subtle': '#EEF2F6',
+        'light-on-subtle': '#1F2328',
+        'light-border-default': '#D0D7DE',
+        'light-border-control': '#858E98',
+        'light-primary': '#0969DA',
+        'light-on-primary': '#FFFFFF',
+        'light-focus-ring': '#0550AE',
+        'light-success': '#DAFBE1',
+        'light-on-success': '#116329',
+        'light-warning': '#FFF8C5',
+        'light-on-warning': '#7D4E00',
+        'light-danger': '#FFEBE9',
+        'light-on-danger': '#A40E26',
+        'light-info': '#DDF4FF',
+        'light-on-info': '#0550AE',
+        'dark-canvas': '#0D1117',
+        'dark-surface': '#161B22',
+        'dark-on-surface': '#F0F6FC',
+        'dark-on-surface-secondary': '#9198A1',
+        'dark-subtle': '#1F2630',
+        'dark-on-subtle': '#F0F6FC',
+        'dark-border-default': '#30363D',
+        'dark-border-control': '#6E7681',
+        'dark-primary': '#4493F8',
+        'dark-on-primary': '#0D1117',
+        'dark-focus-ring': '#79C0FF',
+        'dark-success': '#122B1A',
+        'dark-on-success': '#56D364',
+        'dark-warning': '#2B210B',
+        'dark-on-warning': '#E3B341',
+        'dark-danger': '#331418',
+        'dark-on-danger': '#FF7B72',
+        'dark-info': '#12263A',
+        'dark-on-info': '#79C0FF',
+      },
+      borderRadius: {
+        'DEFAULT': '6px',
+        'control': '6px',
+        'card': '6px',
+        'pill': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'heading': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'caption': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'numeric': ['"IBM Plex Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['24px', { lineHeight: '1.35', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+        'label': ['13px', { lineHeight: '1.4', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '1.4', fontWeight: '400' }],
+        'numeric': ['14px', { lineHeight: '1.4', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '180ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'ease-out',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-on-surface dark:text-dark-on-surface font-body text-body antialiased">
+
+  <!-- Skip to content link (WCAG 2.4.1) -->
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-sm focus:start-sm focus:z-50 focus:px-lg focus:py-sm focus:bg-light-primary focus:text-light-on-primary focus:rounded-control focus:outline focus:outline-2 focus:outline-light-focus-ring">
+    <span data-design-text-token="label" class="font-label text-label">التخطي إلى المحتوى الرئيسي</span>
+  </a>
+
+  <div class="min-h-[1024px] flex flex-col relative" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Global App Shell: Fixed Top Utility Bar (56px height) -->
+    <header class="sticky top-0 z-30 h-[56px] bg-light-surface dark:bg-dark-surface border-b border-light-border-default dark:border-dark-border-default px-lg flex items-center justify-between gap-lg">
+      <!-- Start in RTL (Right): Sidebar toggle + App title + Scope badge -->
+      <div class="flex items-center gap-md min-w-0">
+        <button id="sidebar-toggle" type="button" aria-label="طي أو توسيع القائمة الجانبية" aria-expanded="true" class="inline-flex items-center justify-center w-[36px] h-[36px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+
+        <div class="flex items-center gap-md flex-wrap">
+          <span class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface" data-design-text-token="heading">
+            نظام المبيعات والتدفق النقدي
+          </span>
+
+          <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-border-default dark:border-dark-border-default" aria-label="نطاق المستأجر والشركة">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">domain</span>
+            <span data-design-text-token="caption" class="font-caption text-caption">
+              المستأجر: <bdi dir="ltr" class="font-numeric text-caption text-light-on-surface dark:text-dark-on-surface">tenant-01</bdi> · الشركة: <bdi dir="ltr" class="font-numeric text-caption text-light-on-surface dark:text-dark-on-surface">comp-ye-01</bdi>
+            </span>
+          </span>
+        </div>
+      </div>
+
+      <!-- End in RTL (Left): Language switcher pill + Light/Dark toggle + User menu avatar -->
+      <div class="flex items-center gap-md shrink-0">
+        <div role="group" aria-label="تبديل اللغة" class="inline-flex items-center p-xs rounded-pill bg-light-subtle dark:bg-dark-subtle border border-light-border-control dark:border-dark-border-control">
+          <button type="button" aria-pressed="true" class="px-md py-xs rounded-pill bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label border border-light-border-default dark:border-dark-border-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+            <span data-design-text-token="label">العربية</span>
+          </button>
+          <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+            <span data-design-text-token="label">English</span>
+          </button>
+        </div>
+
+        <!-- COMPONENT: button-icon -->
+        <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="تبديل المظهر الفاتح والداكن" class="inline-flex items-center justify-center w-[36px] h-[36px] bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface rounded-control border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring transition-colors duration-state-change ease-state-change">
+          <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <button type="button" aria-label="قائمة المستخدم: مدير المبيعات" class="inline-flex items-center gap-sm px-sm py-xs min-h-[36px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+          <span class="inline-flex items-center justify-center w-[24px] h-[24px] rounded-pill bg-light-info dark:bg-dark-info text-light-on-info dark:text-dark-on-info font-label text-caption">
+            م
+          </span>
+          <span data-design-text-token="label" class="font-label text-label hidden sm:inline">مدير المبيعات</span>
+          <span class="material-symbols-outlined text-[16px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">expand_more</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Page-Level Alert Banner (403 / 5xx Error, placed directly below top utility bar) -->
+    <!-- COMPONENT: banner-error -->
+    <div id="global-error-banner" role="alert" aria-live="assertive" data-component-id="banner-error" data-component-type="banner" data-component-variant="error" class="relative z-40 px-xl py-md bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger border-b border-light-on-danger/30 dark:border-dark-on-danger/30 flex flex-wrap items-center justify-between gap-md">
+      <div class="flex items-center gap-md">
+        <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">error</span>
+        <p data-design-text-token="body" class="font-body text-body">
+          ليس لديك صلاحية لتنفيذ هذا الإجراء. رمز التتبع:
+          <bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric underline">corr-9f8a7b6c-1234</bdi>
+        </p>
+      </div>
+
+      <div class="flex items-center gap-sm">
+        <button id="copy-corr-btn" type="button" class="inline-flex items-center gap-xs px-md py-xs min-h-[32px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-danger dark:text-dark-on-danger border border-light-on-danger/40 dark:border-dark-on-danger/40 hover:bg-light-subtle dark:hover:bg-dark-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+          <span id="copy-corr-label" data-design-text-token="label" class="font-label text-label">نسخ رمز التتبع</span>
+        </button>
+
+        <button id="dismiss-banner-btn" type="button" aria-label="إغلاق التنبيه" class="inline-flex items-center justify-center w-[32px] h-[32px] rounded-control text-light-on-danger dark:text-dark-on-danger hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Shell Body behind Modal Backdrop -->
+    <div class="flex flex-1 min-h-[1024px] relative" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Sidebar -->
+      <aside id="app-sidebar" class="w-[250px] shrink-0 bg-light-surface dark:bg-dark-surface border-e border-light-border-default dark:border-dark-border-default p-md hidden lg:flex flex-col gap-lg">
+        <nav aria-label="التنقل الرئيسي" class="flex flex-col gap-lg">
+          <div class="flex flex-col gap-xs">
+            <span class="px-md py-xs font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+              النطاق التشغيلي الجاهز
+            </span>
+            <a href="#reports" aria-current="page" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control bg-light-info dark:bg-dark-info text-light-on-info dark:text-dark-on-info font-label text-label border border-light-on-info/20 dark:border-dark-on-info/20">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+              <span data-design-text-token="label">التقارير والعمليات</span>
+            </a>
+            <a href="#catalog" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control text-light-on-surface dark:text-dark-on-surface font-label text-label">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">inventory_2</span>
+              <span data-design-text-token="label">كتالوج المنتجات</span>
+            </a>
+            <a href="#pricing" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control text-light-on-surface dark:text-dark-on-surface font-label text-label">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">calculate</span>
+              <span data-design-text-token="label">محاكي التسعير</span>
+            </a>
+          </div>
+        </nav>
+      </aside>
+
+      <!-- Underlying Main Content Canvas -->
+      <main id="main-content" class="flex-1 min-w-0">
+        <div class="max-w-[1440px] mx-auto p-xl flex flex-col gap-lg">
+          <h1 data-design-text-token="display" class="font-display text-display text-light-on-surface dark:text-dark-on-surface">
+            تقارير العمليات وأعمار الديون
+          </h1>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg">
+            <div class="h-[96px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card p-lg"></div>
+            <div class="h-[96px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card p-lg"></div>
+            <div class="h-[96px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card p-lg"></div>
+            <div class="h-[96px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card p-lg"></div>
+          </div>
+          <div class="h-[320px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card"></div>
+        </div>
+      </main>
+
+      <!-- Backdrop Dim (No glassmorphism / no backdrop-blur) -->
+      <div aria-hidden="true" class="fixed inset-0 top-[108px] z-30 bg-light-on-surface/40 dark:bg-dark-canvas/75"></div>
+
+      <!-- 1. Centered Modal Dialog (401 Session Expired) -->
+      <div class="fixed inset-0 top-[108px] z-50 flex items-center justify-center p-lg">
+        <section role="dialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-desc" class="w-full max-w-[440px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card shadow-lg p-xl flex flex-col gap-lg">
+          <div class="flex items-center gap-md">
+            <span class="inline-flex items-center justify-center w-[40px] h-[40px] rounded-card bg-light-warning dark:bg-dark-warning text-light-on-warning dark:text-dark-on-warning shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">lock</span>
+            </span>
+            <h2 id="session-expired-title" data-design-text-token="heading" class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface">
+              انتهت صلاحية الجلسة
+            </h2>
+          </div>
+
+          <p id="session-expired-desc" data-design-text-token="body" class="font-body text-body text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            انتهت صلاحية الجلسة. تم حفظ بياناتك مؤقتًا؛ يُرجى إعادة المصادقة للمتابعة.
+          </p>
+
+          <div class="flex items-center justify-end gap-md pt-sm">
+            <!-- Primary CTA (#0969DA): إعادة المصادقة -->
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-sm px-xl py-sm min-h-[36px] bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded-control border border-light-primary dark:border-dark-primary hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">login</span>
+              <span data-design-text-token="label" class="font-label text-label">إعادة المصادقة</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var themeToggle = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+      var copyBtn = document.getElementById('copy-corr-btn');
+      var copyLabel = document.getElementById('copy-corr-label');
+      var dismissBtn = document.getElementById('dismiss-banner-btn');
+      var banner = document.getElementById('global-error-banner');
+
+      if (themeToggle) {
+        themeToggle.addEventListener('click', function () {
+          var isDark = document.documentElement.classList.toggle('dark');
+          if (themeIcon) {
+            themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+          }
+        });
+      }
+
+      if (copyBtn && copyLabel) {
+        copyBtn.addEventListener('click', function () {
+          copyLabel.textContent = 'تم النسخ';
+        });
+      }
+
+      if (dismissBtn && banner) {
+        dismissBtn.addEventListener('click', function () {
+          banner.classList.add('hidden');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

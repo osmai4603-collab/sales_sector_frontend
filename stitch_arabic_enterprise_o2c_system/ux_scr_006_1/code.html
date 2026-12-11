@@ -1,0 +1,670 @@
+<!DOCTYPE html><html lang="ar" dir="rtl" class><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام المبيعات والتدفق النقدي — أوامر البيع والاعتمادات</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-canvas': '#F6F8FA',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1F2328',
+        'light-on-surface-secondary': '#57606A',
+        'light-subtle': '#EEF2F6',
+        'light-on-subtle': '#1F2328',
+        'light-border-default': '#D0D7DE',
+        'light-border-control': '#858E98',
+        'light-primary': '#0969DA',
+        'light-on-primary': '#FFFFFF',
+        'light-focus-ring': '#0550AE',
+        'light-success': '#DAFBE1',
+        'light-on-success': '#116329',
+        'light-warning': '#FFF8C5',
+        'light-on-warning': '#7D4E00',
+        'light-danger': '#FFEBE9',
+        'light-on-danger': '#A40E26',
+        'light-info': '#DDF4FF',
+        'light-on-info': '#0550AE',
+        'dark-canvas': '#0D1117',
+        'dark-surface': '#161B22',
+        'dark-on-surface': '#F0F6FC',
+        'dark-on-surface-secondary': '#9198A1',
+        'dark-subtle': '#1F2630',
+        'dark-on-subtle': '#F0F6FC',
+        'dark-border-default': '#30363D',
+        'dark-border-control': '#6E7681',
+        'dark-primary': '#4493F8',
+        'dark-on-primary': '#0D1117',
+        'dark-focus-ring': '#79C0FF',
+        'dark-success': '#122B1A',
+        'dark-on-success': '#56D364',
+        'dark-warning': '#2B210B',
+        'dark-on-warning': '#E3B341',
+        'dark-danger': '#331418',
+        'dark-on-danger': '#FF7B72',
+        'dark-info': '#12263A',
+        'dark-on-info': '#79C0FF',
+      },
+      borderRadius: {
+        'DEFAULT': '6px',
+        'control': '6px',
+        'card': '6px',
+        'pill': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'heading': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'caption': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'numeric': ['"IBM Plex Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['24px', { lineHeight: '1.35', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+        'label': ['13px', { lineHeight: '1.4', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '1.4', fontWeight: '400' }],
+        'numeric': ['14px', { lineHeight: '1.4', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '180ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'ease-out',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-on-surface dark:text-dark-on-surface font-body text-body antialiased">
+
+  <!-- Skip to content link (WCAG 2.4.1) -->
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-sm focus:start-sm focus:z-50 focus:px-lg focus:py-sm focus:bg-light-primary focus:text-light-on-primary focus:rounded-control focus:outline focus:outline-2 focus:outline-light-focus-ring">
+    <span data-design-text-token="label" class="font-label text-label">التخطي إلى المحتوى الرئيسي</span>
+  </a>
+
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Global App Shell: Fixed Top Utility Bar (56px height) -->
+    <header class="sticky top-0 z-30 h-[56px] bg-light-surface dark:bg-dark-surface border-b border-light-border-default dark:border-dark-border-default px-lg flex items-center justify-between gap-lg">
+      <div class="flex items-center gap-md min-w-0">
+        <button id="sidebar-toggle" type="button" aria-label="طي أو توسيع القائمة الجانبية" aria-expanded="true" class="inline-flex items-center justify-center w-[36px] h-[36px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+
+        <div class="flex items-center gap-md flex-wrap">
+          <span class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface" data-design-text-token="heading">
+            نظام المبيعات والتدفق النقدي
+          </span>
+
+          <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-border-default dark:border-dark-border-default" aria-label="نطاق المستأجر والشركة">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">domain</span>
+            <span data-design-text-token="caption" class="font-caption text-caption">
+              المستأجر: <bdi dir="ltr" class="font-numeric text-caption text-light-on-surface dark:text-dark-on-surface">tenant-01</bdi> · الشركة: <bdi dir="ltr" class="font-numeric text-caption text-light-on-surface dark:text-dark-on-surface">comp-ye-01</bdi>
+            </span>
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-md shrink-0">
+        <div role="group" aria-label="تبديل اللغة" class="inline-flex items-center p-xs rounded-pill bg-light-subtle dark:bg-dark-subtle border border-light-border-control dark:border-dark-border-control">
+          <button type="button" aria-pressed="true" class="px-md py-xs rounded-pill bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label border border-light-border-default dark:border-dark-border-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+            <span data-design-text-token="label">العربية</span>
+          </button>
+          <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+            <span data-design-text-token="label">English</span>
+          </button>
+        </div>
+
+        <!-- COMPONENT: button-icon -->
+        <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="تبديل المظهر الفاتح والداكن" class="inline-flex items-center justify-center w-[36px] h-[36px] bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface rounded-control border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring transition-colors duration-state-change ease-state-change">
+          <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <button type="button" aria-label="قائمة المستخدم: مدير المبيعات" class="inline-flex items-center gap-sm px-sm py-xs min-h-[36px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+          <span class="inline-flex items-center justify-center w-[24px] h-[24px] rounded-pill bg-light-info dark:bg-dark-info text-light-on-info dark:text-dark-on-info font-label text-caption">
+            م
+          </span>
+          <span data-design-text-token="label" class="font-label text-label hidden sm:inline">مدير المبيعات</span>
+          <span class="material-symbols-outlined text-[16px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">expand_more</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Shell Body -->
+    <div class="flex flex-1 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Sidebar -->
+      <aside id="app-sidebar" class="w-[250px] shrink-0 bg-light-surface dark:bg-dark-surface border-e border-light-border-default dark:border-dark-border-default p-md hidden lg:flex flex-col gap-lg">
+        <nav aria-label="التنقل الرئيسي" class="flex flex-col gap-lg">
+          <div class="flex flex-col gap-xs">
+            <span class="px-md py-xs font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+              النطاق التشغيلي الجاهز
+            </span>
+
+            <a href="#reports" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control text-light-on-surface dark:text-dark-on-surface hover:bg-light-subtle dark:hover:bg-dark-subtle font-label text-label">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">bar_chart</span>
+              <span data-design-text-token="label">التقارير والعمليات</span>
+            </a>
+
+            <a href="#catalog" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control text-light-on-surface dark:text-dark-on-surface hover:bg-light-subtle dark:hover:bg-dark-subtle font-label text-label">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">inventory_2</span>
+              <span data-design-text-token="label">كتالوج المنتجات</span>
+            </a>
+
+            <a href="#pricing" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control text-light-on-surface dark:text-dark-on-surface hover:bg-light-subtle dark:hover:bg-dark-subtle font-label text-label">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">calculate</span>
+              <span data-design-text-token="label">محاكي التسعير</span>
+            </a>
+          </div>
+
+          <div class="border-t border-light-border-default dark:border-dark-border-default"></div>
+
+          <div class="flex flex-col gap-xs">
+            <span class="px-md py-xs font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+              العمليات التجارية
+            </span>
+
+            <a href="#customers" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control text-light-on-surface dark:text-dark-on-surface hover:bg-light-subtle dark:hover:bg-dark-subtle font-label text-label">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">group</span>
+              <span data-design-text-token="label">العملاء</span>
+            </a>
+
+            <a href="#quotations" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control text-light-on-surface dark:text-dark-on-surface hover:bg-light-subtle dark:hover:bg-dark-subtle font-label text-label">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">request_quote</span>
+              <span data-design-text-token="label">عروض الأسعار</span>
+            </a>
+
+            <a href="#orders" aria-current="page" class="flex items-center gap-md px-md py-sm min-h-[36px] rounded-control bg-light-info dark:bg-dark-info text-light-on-info dark:text-dark-on-info font-label text-label border border-light-on-info/20 dark:border-dark-on-info/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shopping_cart</span>
+              <span data-design-text-token="label">أوامر البيع</span>
+            </a>
+
+            <span aria-disabled="true" class="flex items-center justify-between px-md py-xs min-h-[32px] rounded-control text-light-on-surface-secondary dark:text-dark-on-surface-secondary cursor-not-allowed">
+              <span class="flex items-center gap-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">local_shipping</span>
+                <span data-design-text-token="label" class="font-label text-label">التسليمات</span>
+              </span>
+            </span>
+
+            <span aria-disabled="true" class="flex items-center justify-between px-md py-xs min-h-[32px] rounded-control text-light-on-surface-secondary dark:text-dark-on-surface-secondary cursor-not-allowed">
+              <span class="flex items-center gap-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">receipt_long</span>
+                <span data-design-text-token="label" class="font-label text-label">الفواتير</span>
+              </span>
+            </span>
+
+            <span aria-disabled="true" class="flex items-center justify-between px-md py-xs min-h-[32px] rounded-control text-light-on-surface-secondary dark:text-dark-on-surface-secondary cursor-not-allowed">
+              <span class="flex items-center gap-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">payments</span>
+                <span data-design-text-token="label" class="font-label text-label">المدفوعات</span>
+              </span>
+            </span>
+
+            <span aria-disabled="true" class="flex items-center justify-between px-md py-xs min-h-[32px] rounded-control text-light-on-surface-secondary dark:text-dark-on-surface-secondary cursor-not-allowed">
+              <span class="flex items-center gap-md">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">assignment_return</span>
+                <span data-design-text-token="label" class="font-label text-label">المرتجعات</span>
+              </span>
+            </span>
+          </div>
+        </nav>
+      </aside>
+
+      <!-- 2. Main Content Canvas -->
+      <main id="main-content" class="flex-1 min-w-0">
+        <div class="max-w-[1440px] mx-auto p-xl flex flex-col gap-lg">
+
+          <!-- Page Header -->
+          <div class="flex flex-wrap items-center justify-between gap-md">
+            <h1 data-design-text-token="display" class="font-display text-display text-light-on-surface dark:text-dark-on-surface">
+              أوامر البيع والاعتمادات
+            </h1>
+
+            <!-- Primary CTA: أمر بيع جديد -->
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-sm min-h-[36px] bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded-control border border-light-primary dark:border-dark-primary hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label" class="font-label text-label">أمر بيع جديد</span>
+            </button>
+          </div>
+
+          <!-- Top Orders List View (Paginated) -->
+          <section aria-label="قائمة أوامر البيع" class="flex flex-col gap-md">
+            <div class="bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card overflow-hidden">
+              <div class="w-full overflow-x-auto">
+                <table class="w-full border-collapse text-start">
+                  <thead>
+                    <tr class="bg-light-subtle dark:bg-dark-subtle border-b border-light-border-default dark:border-dark-border-default">
+                      <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">رقم الأمر</th>
+                      <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default">العميل</th>
+                      <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">حالة الأمر</th>
+                      <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">حالة التسليم</th>
+                      <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">حالة الفوترة</th>
+                      <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">حالة الدفع</th>
+                      <th scope="col" class="px-md py-sm text-end font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">الإجمالي</th>
+                      <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">تاريخ الإنشاء</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-border-default dark:divide-dark-border-default">
+                    <tr aria-selected="true" class="h-[36px] bg-light-info/60 dark:bg-dark-info/60">
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">SO-2026-00184</bdi></td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default">شركة النخبة للتجارة والمقاولات</td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-warning dark:bg-dark-warning text-light-on-warning dark:text-dark-on-warning">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_top</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption font-medium">بانتظار الاعتماد</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-subtle dark:text-dark-on-subtle border border-light-border-default dark:border-dark-border-default">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption">لم يبدأ</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-subtle dark:text-dark-on-subtle border border-light-border-default dark:border-dark-border-default">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">receipt_long</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption">غير مفوتر</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-subtle dark:text-dark-on-subtle border border-light-border-default dark:border-dark-border-default">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">payments</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption">غير مدفوع</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">120,550.000 YER</bdi></td>
+                      <td class="px-md py-xs whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums text-light-on-surface-secondary dark:text-dark-on-surface-secondary">2026-12-10</bdi></td>
+                    </tr>
+
+                    <tr class="h-[36px] hover:bg-light-subtle dark:hover:bg-dark-subtle">
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">SO-2026-00181</bdi></td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default">مؤسسة الأفق للتوريدات الصناعية</td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-success dark:bg-dark-success text-light-on-success dark:text-dark-on-success">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption font-medium">مؤكد</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-info dark:bg-dark-info text-light-on-info dark:text-dark-on-info">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">local_shipping</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption font-medium">جزئي</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-info dark:bg-dark-info text-light-on-info dark:text-dark-on-info">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">receipt_long</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption font-medium">جزئي</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-warning dark:bg-dark-warning text-light-on-warning dark:text-dark-on-warning">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">payments</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption font-medium">جزئي</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">48,200.00 SAR</bdi></td>
+                      <td class="px-md py-xs whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums text-light-on-surface-secondary dark:text-dark-on-surface-secondary">2026-12-08</bdi></td>
+                    </tr>
+
+                    <tr class="h-[36px] bg-light-subtle/40 dark:bg-dark-subtle/40 hover:bg-light-subtle dark:hover:bg-dark-subtle">
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">SO-2026-00176</bdi></td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default">شركة رواد الطاقة والخدمات</td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">cancel</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption font-medium">ملغي</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-subtle dark:text-dark-on-subtle border border-light-border-default dark:border-dark-border-default">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption">لم يبدأ</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-subtle dark:text-dark-on-subtle border border-light-border-default dark:border-dark-border-default">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">receipt_long</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption">غير مفوتر</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap">
+                        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-light-subtle dark:bg-dark-subtle text-light-on-subtle dark:text-dark-on-subtle border border-light-border-default dark:border-dark-border-default">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">payments</span>
+                          <span data-design-text-token="caption" class="font-caption text-caption">غير مدفوع</span>
+                        </span>
+                      </td>
+                      <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">95,000.000 YER</bdi></td>
+                      <td class="px-md py-xs whitespace-nowrap"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums text-light-on-surface-secondary dark:text-dark-on-surface-secondary">2026-12-03</bdi></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Pagination Bar -->
+              <div class="px-lg py-sm bg-light-subtle dark:bg-dark-subtle border-t border-light-border-default dark:border-dark-border-default flex flex-wrap items-center justify-between gap-md">
+                <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                  عرض <bdi dir="ltr" class="font-numeric text-caption">1–3</bdi> من أصل <bdi dir="ltr" class="font-numeric text-caption">28</bdi> أمر بيع · حجم الصفحة <bdi dir="ltr" class="font-numeric text-caption">20</bdi>
+                </span>
+                <div class="flex items-center gap-sm">
+                  <button type="button" disabled class="px-md py-xs min-h-[32px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-border-default dark:border-dark-border-default cursor-not-allowed font-label text-caption">السابق</button>
+                  <span data-design-text-token="caption" class="font-caption text-caption">صفحة <bdi dir="ltr" class="font-numeric text-caption">1 / 2</bdi></span>
+                  <button type="button" class="px-md py-xs min-h-[32px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle font-label text-caption">التالي</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Order Workspace Detail View -->
+          <section aria-label="تفاصيل أمر البيع والاعتمادات" class="flex flex-col gap-lg">
+
+            <!-- 4-Dimension Status Strip -->
+            <div class="bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card p-lg flex flex-col gap-md">
+              <div class="flex flex-wrap items-center justify-between gap-md">
+                <div class="flex items-center gap-md flex-wrap">
+                  <h2 data-design-text-token="heading" class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface">
+                    أمر البيع <bdi dir="ltr" class="font-numeric text-heading">SO-2026-00184</bdi>
+                  </h2>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                    العميل: شركة النخبة للتجارة والمقاولات · سياسة الفوترة: عند التسليم
+                  </span>
+                </div>
+                <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                  النسخة: <bdi dir="ltr" class="font-numeric text-caption">v3</bdi>
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md">
+                <div class="flex items-center justify-between gap-sm p-sm rounded-control bg-light-subtle dark:bg-dark-subtle border border-light-border-default dark:border-dark-border-default">
+                  <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">حالة الأمر</span>
+                  <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-warning dark:bg-dark-warning text-light-on-warning dark:text-dark-on-warning">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_top</span>
+                    <span data-design-text-token="label" class="font-label text-label">بانتظار الاعتماد</span>
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-sm p-sm rounded-control bg-light-subtle dark:bg-dark-subtle border border-light-border-default dark:border-dark-border-default">
+                  <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">حالة التسليم</span>
+                  <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-default dark:border-dark-border-default">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                    <span data-design-text-token="label" class="font-label text-label">لم يبدأ</span>
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-sm p-sm rounded-control bg-light-subtle dark:bg-dark-subtle border border-light-border-default dark:border-dark-border-default">
+                  <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">حالة الفوترة</span>
+                  <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-default dark:border-dark-border-default">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">receipt_long</span>
+                    <span data-design-text-token="label" class="font-label text-label">غير مفوتر</span>
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-sm p-sm rounded-control bg-light-subtle dark:bg-dark-subtle border border-light-border-default dark:border-dark-border-default">
+                  <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">حالة الدفع</span>
+                  <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-default dark:border-dark-border-default">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">payments</span>
+                    <span data-design-text-token="label" class="font-label text-label">غير مدفوع</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 409 Credit Blocked Alert Banner Placeholder -->
+            <div role="alert" class="flex items-center gap-md p-md rounded-card bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger border border-light-on-danger/30 dark:border-dark-on-danger/30">
+              <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">gpp_maybe</span>
+              <p data-design-text-token="body" class="font-body text-body">
+                تعذر المتابعة: العميل محظور ائتمانيًا أو تجاوز الحد الائتماني المسموح (<bdi dir="ltr" class="font-numeric text-numeric">409 credit_blocked</bdi>).
+              </p>
+            </div>
+
+            <!-- 8-col Lines + Approvals / 4-col Sticky Action & Summary Bar -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
+
+              <!-- Main 8-col Order Lines & Approvals -->
+              <div class="lg:col-span-8 flex flex-col gap-lg">
+
+                <!-- Order Lines Table -->
+                <div class="bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card overflow-hidden">
+                  <div class="px-lg py-md border-b border-light-border-default dark:border-dark-border-default flex items-center justify-between">
+                    <h3 data-design-text-token="heading" class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface">بنود أمر البيع</h3>
+                    <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">سطران</span>
+                  </div>
+                  <div class="w-full overflow-x-auto">
+                    <table class="w-full border-collapse text-start">
+                      <thead>
+                        <tr class="bg-light-subtle dark:bg-dark-subtle border-b border-light-border-default dark:border-dark-border-default">
+                          <th scope="col" class="px-md py-sm text-start font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default">الصنف</th>
+                          <th scope="col" class="px-md py-sm text-end font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default">الكمية</th>
+                          <th scope="col" class="px-md py-sm text-end font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default">سعر الوحدة</th>
+                          <th scope="col" class="px-md py-sm text-end font-label text-label text-light-on-surface dark:text-dark-on-surface border-e border-light-border-default dark:border-dark-border-default">الضريبة</th>
+                          <th scope="col" class="px-md py-sm text-end font-label text-label text-light-on-surface dark:text-dark-on-surface">إجمالي السطر</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-light-border-default dark:divide-dark-border-default">
+                        <tr class="h-[36px]">
+                          <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default">وحدة تحكم صناعية قياسية (<bdi dir="ltr" class="font-numeric text-numeric">SKU-1042</bdi>)</td>
+                          <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">2</bdi></td>
+                          <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">45,000.000</bdi></td>
+                          <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">4,500.000</bdi></td>
+                          <td class="px-md py-xs text-end"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">94,500.000</bdi></td>
+                        </tr>
+                        <tr class="h-[36px] bg-light-subtle/40 dark:bg-dark-subtle/40">
+                          <td class="px-md py-xs border-e border-light-border-default dark:border-dark-border-default">خدمة التركيب والمعايرة (<bdi dir="ltr" class="font-numeric text-numeric">SRV-2010</bdi>)</td>
+                          <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">2</bdi></td>
+                          <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">12,500.000</bdi></td>
+                          <td class="px-md py-xs text-end border-e border-light-border-default dark:border-dark-border-default"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">1,050.000</bdi></td>
+                          <td class="px-md py-xs text-end"><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">26,050.000</bdi></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Approvals Panel (DISCOUNT / CREDIT) -->
+                <div class="bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card p-lg flex flex-col gap-md">
+                  <div class="flex items-center justify-between gap-md">
+                    <h3 data-design-text-token="heading" class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface">
+                      سجل الاعتمادات المطلوبة
+                    </h3>
+                    <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                      سياسة فصل المهام (<bdi dir="ltr" class="font-numeric text-caption">SoD</bdi>)
+                    </span>
+                  </div>
+
+                  <div class="flex flex-col gap-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-md p-md rounded-control bg-light-subtle dark:bg-dark-subtle border border-light-border-default dark:border-dark-border-default">
+                      <div class="flex flex-col gap-xs">
+                        <div class="flex items-center gap-sm">
+                          <span class="inline-flex items-center px-sm py-xs rounded-pill bg-light-info dark:bg-dark-info text-light-on-info dark:text-dark-on-info font-numeric text-caption">DISCOUNT</span>
+                          <span data-design-text-token="label" class="font-label text-label">خصم يتجاوز الحد المسموح (12%)</span>
+                        </div>
+                        <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                          طالب الاعتماد: أحمد الصلاحي · <bdi dir="ltr" class="font-numeric text-caption">2026-12-10</bdi>
+                        </span>
+                      </div>
+                      <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-warning dark:bg-dark-warning text-light-on-warning dark:text-dark-on-warning">
+                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_top</span>
+                        <span data-design-text-token="caption" class="font-caption text-caption font-medium">بانتظار الاعتماد</span>
+                      </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-md p-md rounded-control bg-light-subtle dark:bg-dark-subtle border border-light-border-default dark:border-dark-border-default">
+                      <div class="flex flex-col gap-xs">
+                        <div class="flex items-center gap-sm">
+                          <span class="inline-flex items-center px-sm py-xs rounded-pill bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-numeric text-caption">CREDIT</span>
+                          <span data-design-text-token="label" class="font-label text-label">مراجعة السقف الائتماني للعميل</span>
+                        </div>
+                        <span data-design-text-token="caption" class="font-caption text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                          طالب الاعتماد: مدير المبيعات (المستخدم الحالي) · <bdi dir="ltr" class="font-numeric text-caption">2026-12-10</bdi>
+                        </span>
+                      </div>
+                      <span class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-light-warning dark:bg-dark-warning text-light-on-warning dark:text-dark-on-warning">
+                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+                        <span data-design-text-token="caption" class="font-caption text-caption font-medium">محظور بفصل المهام</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4-col Sticky Action Bar & Summary -->
+              <aside aria-label="ملخص الأمر وإجراءات التنفيذ" class="lg:col-span-4 lg:sticky lg:top-[80px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card p-xl flex flex-col gap-lg">
+                <h3 data-design-text-token="heading" class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface">
+                  ملخص وإجراءات الأمر
+                </h3>
+
+                <dl class="flex flex-col gap-md">
+                  <div class="flex items-center justify-between gap-md">
+                    <dt data-design-text-token="body" class="font-body text-body text-light-on-surface-secondary dark:text-dark-on-surface-secondary">المجموع الفرعي</dt>
+                    <dd><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">115,000.000 YER</bdi></dd>
+                  </div>
+                  <div class="flex items-center justify-between gap-md">
+                    <dt data-design-text-token="body" class="font-body text-body text-light-on-surface-secondary dark:text-dark-on-surface-secondary">إجمالي الضريبة</dt>
+                    <dd><bdi dir="ltr" data-design-text-token="numeric" class="font-numeric text-numeric tabular-nums">5,550.000 YER</bdi></dd>
+                  </div>
+                  <div class="border-t border-light-border-default dark:border-dark-border-default my-xs"></div>
+                  <div class="flex items-baseline justify-between gap-sm">
+                    <dt data-design-text-token="heading" class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface shrink-0">الإجمالي النهائي</dt>
+                    <dd><bdi dir="ltr" data-design-text-token="heading" class="font-numeric text-heading tabular-nums font-semibold">120,550.000 <span class="font-numeric text-caption text-light-on-surface-secondary dark:text-dark-on-surface-secondary">YER</span></bdi></dd>
+                  </div>
+                </dl>
+
+                <div class="flex flex-col gap-sm">
+                  <!-- Primary: تأكيد الأمر (locks snapshot) -->
+                  <!-- COMPONENT: button-primary -->
+                  <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-sm px-xl py-sm min-h-[36px] bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded-control border border-light-primary dark:border-dark-primary hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span>
+                    <span data-design-text-token="label" class="font-label text-label">تأكيد الأمر</span>
+                  </button>
+
+                  <!-- Secondary Disabled with Lock + SoD Tooltip -->
+                  <button type="button" disabled title="لا يمكن اعتماد هذا المستند لأنك منشئه/طالبه (قاعدة فصل المهام)" aria-describedby="sod-tooltip-note" class="w-full inline-flex items-center justify-center gap-sm px-xl py-sm min-h-[36px] bg-light-subtle dark:bg-dark-subtle text-light-on-surface-secondary dark:text-dark-on-surface-secondary rounded-control border border-light-border-default dark:border-dark-border-default cursor-not-allowed">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
+                    <span data-design-text-token="label" class="font-label text-label">اعتماد الأمر</span>
+                  </button>
+                  <p id="sod-tooltip-note" data-design-text-token="caption" class="font-caption text-caption text-light-on-warning dark:text-dark-on-warning bg-light-warning dark:bg-dark-warning p-sm rounded-control">
+                    لا يمكن اعتماد هذا المستند لأنك منشئه/طالبه (قاعدة فصل المهام).
+                  </p>
+
+                  <!-- Danger Outlined: إلغاء الأمر -->
+                  <button id="open-cancel-modal" type="button" class="w-full inline-flex items-center justify-center gap-sm px-xl py-sm min-h-[36px] bg-light-surface dark:bg-dark-surface text-light-on-danger dark:text-dark-on-danger rounded-control border border-light-on-danger dark:border-dark-on-danger hover:bg-light-danger dark:hover:bg-dark-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-focus-ring dark:focus-visible:outline-dark-focus-ring">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cancel</span>
+                    <span data-design-text-token="label" class="font-label text-label">إلغاء الأمر</span>
+                  </button>
+                </div>
+              </aside>
+
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+    </div>
+
+  </div>
+
+  <!-- Irreversible Cancel Order Confirmation Modal (hidden by default) -->
+  <div id="cancel-order-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-lg bg-light-on-surface/50 dark:bg-dark-canvas/80">
+    <div class="w-full max-w-[440px] bg-light-surface dark:bg-dark-surface border border-light-border-default dark:border-dark-border-default rounded-card shadow-lg p-xl flex flex-col gap-lg">
+      <div class="flex items-start gap-md">
+        <span class="inline-flex items-center justify-center w-[36px] h-[36px] rounded-pill bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">warning</span>
+        </span>
+        <div class="flex flex-col gap-xs">
+          <h2 id="cancel-modal-title" data-design-text-token="heading" class="font-heading text-heading text-light-on-surface dark:text-dark-on-surface">
+            تأكيد إلغاء أمر البيع
+          </h2>
+          <p data-design-text-token="body" class="font-body text-body text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            إلغاء أمر البيع <bdi dir="ltr" class="font-numeric text-numeric">SO-2026-00184</bdi> إجراء نهائي لا يمكن التراجع عنه. هل تريد المتابعة؟
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-sm">
+        <button id="close-cancel-modal" type="button" class="px-lg py-sm min-h-[36px] rounded-control bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-border-control dark:border-dark-border-control hover:bg-light-subtle dark:hover:bg-dark-subtle font-label text-label">
+          تراجع
+        </button>
+        <button type="button" class="px-lg py-sm min-h-[36px] rounded-control bg-light-on-danger dark:bg-dark-on-danger text-light-on-primary dark:text-dark-on-primary font-label text-label hover:opacity-90">
+          تأكيد الإلغاء النهائي
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var themeToggle = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+      var sidebarToggle = document.getElementById('sidebar-toggle');
+      var sidebar = document.getElementById('app-sidebar');
+      var cancelModal = document.getElementById('cancel-order-modal');
+      var openCancelBtn = document.getElementById('open-cancel-modal');
+      var closeCancelBtn = document.getElementById('close-cancel-modal');
+
+      if (themeToggle) {
+        themeToggle.addEventListener('click', function () {
+          var isDark = document.documentElement.classList.toggle('dark');
+          if (themeIcon) {
+            themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+          }
+        });
+      }
+      if (sidebarToggle && sidebar) {
+        sidebarToggle.addEventListener('click', function () {
+          if (sidebar.classList.contains('lg:flex')) {
+            sidebar.classList.remove('lg:flex');
+            sidebar.classList.add('hidden');
+            sidebarToggle.setAttribute('aria-expanded', 'false');
+          } else {
+            sidebar.classList.remove('hidden');
+            sidebar.classList.add('lg:flex');
+            sidebarToggle.setAttribute('aria-expanded', 'true');
+          }
+        });
+      }
+      if (openCancelBtn && cancelModal) {
+        openCancelBtn.addEventListener('click', function () {
+          cancelModal.classList.remove('hidden');
+        });
+      }
+      if (closeCancelBtn && cancelModal) {
+        closeCancelBtn.addEventListener('click', function () {
+          cancelModal.classList.add('hidden');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

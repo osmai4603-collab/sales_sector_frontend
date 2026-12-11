@@ -1,0 +1,24 @@
+class SalesApiConfig {
+  /// Base URL of the Sales server
+  final String baseUrl;
+
+  /// Authentication token
+  String? token;
+
+  /// Connection timeout in milliseconds
+  final Duration connectTimeout;
+
+  /// Receive timeout in milliseconds
+  final Duration receiveTimeout;
+
+  /// Enable debug logs
+  final bool enableDebugLogs;
+
+  SalesApiConfig({
+    required this.baseUrl,
+    this.token,
+    this.connectTimeout = const Duration(seconds: 30),
+    this.receiveTimeout = const Duration(seconds: 30),
+    this.enableDebugLogs = false,
+  });
+}

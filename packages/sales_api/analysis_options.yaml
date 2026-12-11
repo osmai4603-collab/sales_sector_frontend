@@ -1,0 +1,6 @@
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Public package API documentation is intentionally optional.
+    public_member_api_docs: false

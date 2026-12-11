@@ -1,0 +1,21 @@
+name: sales_api
+description: "Typed client models and API abstractions for the Sales order-to-cash application."
+version: 1.0.10
+publish_to: 'none'
+
+environment:
+  sdk: ^3.9.2
+  flutter: ">=3.35.7"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.9.0
+  equatable: ^3.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
