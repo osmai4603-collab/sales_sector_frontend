@@ -11,6 +11,7 @@
 تُمثّل شاشة **كتالوج المنتجات (`UX-SCR-003`)** مركز استعراض وتفتيش الأصناف التجارية والخدمية داخل نظام المبيعات والتدفق النقدي (Order-to-Cash).
 
 تهدف الشاشة إلى تحقيق الوظائف التالية:
+
 1. **تصفح والبحث الفوري في الأصناف:** تمكين المستخدم من البحث الفوري برمز المنتج (`SKU`) أو الاسم العربي أو الاسم الإنجليزي، وتصفية النتائج حسب نوع الصنف (`الكل`، `منتج مخزني`، `خدمة`).
 2. **التحكم في كثافة عرض البيانات:** إتاحة التبديل بين الكثافة المضغوطة (`Compact — 36px`) والكثافة القياسية (`Standard — 48px`) لتناسب تفضيل المشغل وحجم البيانات.
 3. **عرض التفاصيل المرجعية والضريبية في لوحة جانبية متزامنة:** عند اختيار أي صف في الجدول، تُعرض تفاصيله الكاملة في `ProductDetailSidePanel` شاملةً المعرف الفريد (`ItemRef`)، ووحدة القياس الأساسية (`Base UOM`)، ورمز الضريبة وحالتها، مع زر مباشر لفتح الصنف في **محاكي التسعير**.
@@ -59,12 +60,14 @@ Directionality (RTL / LTR)
 ## 3. المكونات الداخلية (Component Breakdown)
 
 ### أ. نماذج البيانات المحقونة (Injected Data Models)
+
 - `CatalogScopeModel`: بيانات المستأجر (`tenantId`) والشركة (`companyId`) والمستخدم الحالي.
 - `CatalogNavItemModel`: عناصر القائمة الجانبية للوحدات الجاهزة والمقفلة.
 - `ProductCatalogItemModel`: نموذج الصنف الكامل (`itemRef`, `sku`, `nameAr`, `nameEn`, `itemType`, `baseUomId`, `taxCode`, `taxStatusAr`, `taxStatusEn`, `isSellable`).
 - `ProductCatalogData`: النموذج الجذري المحقون في `ProductCatalogScreen` ويضم بيانات النطاق، وعناصر التنقل، وبيانات إشعار `GAP-002`، وقائمة الأصناف.
 
 ### ب. المكونات المرئية (UI Widgets)
+
 1. **الشريط العلوي (`CatalogTopUtilityBar`):**
    - `_ControlIconButton` لطي/توسيع القائمة الجانبية.
    - عنوان النظام + `_ScopePillBadge`.
@@ -116,6 +119,7 @@ Directionality (RTL / LTR)
 ## 5. الأنماط والتأثيرات البصرية (Styles & Transitions)
 
 ### أ. نظام الألوان (`CatalogPalette` — Flat & WCAG 2.2 AA)
+
 تلتزم الشاشة بأسطح مسطحة (`Zero Gradients` و`Zero Shadows`) وحدود `1px`:
 
 | الرمز (Token) | الوضع الفاتح (Light) | الوضع الداكن (Dark) | الاستخدام الرئيسي |
@@ -133,14 +137,17 @@ Directionality (RTL / LTR)
 | `success` / `onSuccess` | `#DAFBE1` / `#116329` | `#12261E` / `#3FB950` | شارة `قابل للبيع: نعم` |
 
 ### ب. الخطوط والطباعة (`CatalogTypography`)
+
 - **النصوص العربية والإنجليزية:** `IBM Plex Sans Arabic` (`display: 24px w600`، `heading: 18px w600`، `body: 14px w400`، `label: 13px w500`، `caption: 12px w400`).
 - **الأرقام والمعرّفات (`SKU`, `ItemRef`, `Base UOM`, `Tax Code`):** `IBM Plex Mono` (`14px w500` أو `12px w400`) مع `FontFeature.tabularFigures()` واتجاه `LTR` صريح داخل الخلايا وصندوق `SelectableText`.
 
 ### ج. المسافات والانحناءات (`CatalogSpacing` & `CatalogRadii`)
+
 - **المسافات:** `xs = 4px`، `sm = 8px`، `md = 12px`، `lg = 16px`، `xl = 24px`، `xxl = 32px`.
 - **الاستدارة:** `control = 6px`، `card = 6px`، `pill = 9999px` (لشارات الحالة ومبدّل اللغة).
 
 ### د. التأثيرات الانتقالية (Animations & State Transitions)
+
 1. **انتقالات التمرير والتحديد (`AnimatedContainer` — `120ms`):**
    - مستخدمة في `_ControlIconButton`، `_SegmentedPillOption`، `_UserAvatarChip`، `_SidebarNavTile`، `_CatalogTableRow`، و`_SecondaryActionButton` لتبديل الخلفية والحدود بسلاسة عند التمرير أو التركيز أو التحديد.
 2. **انتقالات الشفافية التفاعلية (`AnimatedOpacity` — `120ms`):**

@@ -35,7 +35,9 @@
 ## 3. المكونات الداخلية (Component Breakdown)
 
 ### أ. نماذج البيانات المحقونة (Data Models)
+
 يتم فصل البيانات بالكامل عن طبقة العرض عبر حقن `CustomersManagementData` في `CustomersManagementScreen`:
+
 - **`CustomersScopeModel`**: بيانات المستأجر (`tenantId`)، الشركة (`companyId`)، اسم المستخدم بالعربية والإنجليزية، والحرف الأول للأفاتار (`userInitial`).
 - **`CustomersNavItemModel`**: عناصر القائمة الجانبية (`id`، التسمية بالعربية والإنجليزية، الأيقونة، وحالة القفل `isLocked`).
 - **`CustomerAddressModel`**: عنوان العميل (`id`، النص بالعربية والإنجليزية، ومؤشر `isBillingDefault`).
@@ -43,6 +45,7 @@
 - **`CustomersManagementData`**: الحزمة الرئيسية المحقونة وتضم النطاق، قوائم التنقل (`readyNavItems`, `commercialNavItems`)، قائمة `customers`، وإعدادات الترقيم (`pageSize`, `totalRecords`, `totalPages`).
 
 ### ب. شجرة الودجات المستقلة (Widget Tree)
+
 | اسم الودجت | النوع | الوظيفة ومكان التوضع |
 | :--- | :--- | :--- |
 | `CustomersManagementScreen` | `StatefulWidget` | الودجت الجذر لإدارة الحالة الشاملة (الثيم، اللغة، القائمة الجانبية، البحث، الفلترة، التحديد، الدرج، النافذة المنبثقة). |
@@ -89,6 +92,7 @@
 ## 5. الأنماط والتأثيرات البصرية (Styles & Transitions)
 
 ### أ. نظام الألوان والثيم (`CustomersPalette` — WCAG 2.2 AA)
+
 تلتزم الشاشة بالأسطح المحايدة المسطحة وحدود `1px` بدون أي تدرجات لونية زخرفية (`zero decorative gradients`):
 
 | الدور اللوني | الوضع الفاتح (`light`) | الوضع الداكن (`dark`) | الاستخدام |
@@ -109,6 +113,7 @@
 | `backdrop` | `#661F2328` | `#BF0D1117` | طبقة التعتيم خلف نافذة تأكيد الحالة |
 
 ### ب. الخطوط والمسافات والانحناءات (`CustomersTypography`, `CustomersSpacing`, `CustomersRadii`)
+
 - **عائلات الخطوط**:
   - `IBM Plex Sans Arabic` للنصوص العربية والإنجليزية: `display` (`24px`, `w600`, `1.35`)، `heading` (`18px`, `w600`, `1.4`)، `body` (`14px`, `w400`, `1.5`)، `label` (`13px`, `w500`, `1.4`)، `caption` (`12px`, `w400`, `1.4`).
   - `IBM Plex Mono` للأرقام والرموز والتواريخ (`numeric` بحجم `14px` ووزن `w500` مع `FontFeature.tabularFigures()` وعرض فرض اتجاه `TextDirection.ltr` لضمان محاذاة الأعمدة الرقمية).
@@ -116,6 +121,7 @@
 - **انحناء الحواف (`CustomersRadii`)**: `6px` للبطاقات وعناصر التحكم (`card`, `control`) و`9999px` للشارات الدائرية (`pill`).
 
 ### ج. الحالات البصرية والانتقالات (Visual States & Transitions)
+
 - **التحويم (`Hover`)**: تستخدم عناصر التحكم (`_UtilityIconButton`, `_SecondaryButton`, `_SidebarNavTile`, `_CustomerTableRow`, `_PaginationIconButton`, `_UserAvatarChip`) انتقالاً ناعماً عبر `AnimatedContainer` بمدة `120ms` للتحول إلى لون `palette.subtle`، بينما تستخدم أزرار الإجراءات الممتلئة (`_PrimaryButton`, `_DangerActionButton`) تغييراً في الشفافية (`AnimatedOpacity` إلى `0.9` خلال `120ms`).
 - **التركيز (`Focus`)**: عبر `FocusableActionDetector` يرتفع سمك الإطار في `_UtilityIconButton` و`_PrimaryButton` من `1px` إلى `2px` بلون `palette.focusRing`، كما تتحول حدود حقول الإدخال (`TextField`) عند التركيز إلى `2px` بلون `palette.focusRing`.
 - **تحديد الصفوف والتناوب (Selection & Zebra Striping)**: الصف المحدد يظهر بخلفية `palette.info.withValues(alpha: 0.6)`، والصفوف الزوجية/الفردية تتناوب بلمسة `palette.subtle.withValues(alpha: 0.5)` لسهولة القراءة الأفقية.

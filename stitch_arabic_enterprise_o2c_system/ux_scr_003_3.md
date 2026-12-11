@@ -29,7 +29,9 @@
 ## 3. المكونات الداخلية (Component Breakdown)
 
 ### أ. نماذج البيانات المحقونة (Data Models)
+
 تُحقن البيانات في `ProductCatalogCreateDrawerScreen` عبر `ProductCatalogCreateData`:
+
 - **`ProductCreateScopeModel`**: بيانات النطاق التشغيلي (`tenantId`، `companyId`، `userNameAr`، `userNameEn`، و`userInitial`).
 - **`ProductCreateNavItemModel`**: عناصر التنقل الجانبي (`id`، التسمية العربية والإنجليزية، والأيقونة).
 - **`UomOptionModel`**: خيارات وحدات القياس (`code`، `labelAr`، `labelEn`) مثل `PCS` و`BOX` و`KG`.
@@ -37,6 +39,7 @@
 - **`CreateProductFormModel`**: نموذج المخرجات عند حفظ المنتج (`sku`، `name`، `category`، `uomCode`، `isSellable`، و`taxCode`).
 
 ### ب. شجرة الودجات المستقلة (Widget Tree)
+
 | اسم الودجت | النوع | الوظيفة ومكان التوضع |
 | :--- | :--- | :--- |
 | `ProductCatalogCreateDrawerScreen` | `StatefulWidget` | الودجت الجذر لإدارة الثيم، اللغة، القائمة الجانبية، حالة فتح الدرج (`_isDrawerOpen`)، وقائمة صفوف المعاينة (`_rows`). |
@@ -74,6 +77,7 @@
 ## 5. الأنماط والتأثيرات البصرية (Styles & Transitions)
 
 ### أ. نظام الألوان والثيم (`ProductCreatePalette` — WCAG 2.2 AA)
+
 تعتمد الشاشة أسطحاً مسطحة بحدود `1px` بدون تدرجات لونية زخرفية:
 
 | الدور اللوني | الوضع الفاتح (`light`) | الوضع الداكن (`dark`) | الاستخدام |
@@ -93,6 +97,7 @@
 | `danger` / `onDanger` | `#FFEBE9` / `#A40E26` | `#331418` / `#FF7B72` | حالة خطأ حقل الضريبة وشريط التنبيه الأحمر |
 
 ### ب. الخطوط والمسافات والظلال (`ProductCreateTypography`, `ProductCreateSpacing`, `ProductCreateRadii`)
+
 - **الخطوط**:
   - `IBM Plex Sans Arabic` للنصوص العامة (`display: 24px`, `heading: 18px`, `body: 14px`, `label: 13px`, `caption: 12px`).
   - `IBM Plex Mono` لأكواد `SKU` والضرائب (`numeric: 14px` مع `FontFeature.tabularFigures()` وفرض `TextDirection.ltr`).
@@ -100,5 +105,6 @@
 - **ظل الدرج الجانبي**: يستخدم `CreateProductSlideOverDrawer` ظلاً عمودياً خفيفاً (`blurRadius: 24`, `offset: (-4, 0)`, شفافية `0.14`) لإبراز طبقة الدرج فوق جدول الكتالوج.
 
 ### ج. الحالات البصرية والانتقالات (Visual States & Transitions)
+
 - **التحويم (`Hover`)**: انتقال سلس بمدة `120ms` عبر `AnimatedContainer` في `_UtilityIconButton`، `_LanguagePillOption`، `_SidebarNavTile`، `_UserAvatarChip`، و`_SecondaryButton` نحو خلفية `palette.subtle`، بينما يستخدم `_PrimaryButton` تغيير الشفافية عبر `AnimatedOpacity` إلى `0.9` خلال `120ms`.
 - **التركيز والخطأ (`Focus & Error`)**: يرتفع سمك الإطار إلى `2px` بلون `palette.focusRing` عند التركيز، ويتبدّل لون إطار `_DrawerInputField` إلى `palette.onDanger` في حالة الخطأ (`hasError == true`) مع تبدّل فوري للون شريط التنبيه أسفل الحقل من `warning` إلى `danger`.

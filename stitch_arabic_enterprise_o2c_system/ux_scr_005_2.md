@@ -33,13 +33,16 @@
 ## 3. المكونات الداخلية (Component Breakdown)
 
 ### أ. نماذج البيانات المحقونة (Data Models)
+
 يتم حقن البيانات عبر `QuotationsWorkspaceData` لفصلها تماماً عن واجهة العرض:
+
 - **`QuotationsScopeModel`**: بيانات المستأجر (`tenantId`)، الشركة (`companyId`)، واسم المستخدم والحرف الأول (`userInitial`).
 - **`QuotationsNavItemModel`**: عناصر القائمة الجانبية مع مؤشر القفل (`isLocked`).
 - **`QuotationLineModel`**: بنود عرض السعر (`id`, `sku`, `nameAr`, `nameEn`, `quantity`, `unitPriceFormatted`, `lineTotalFormatted`).
 - **`QuotationModel`**: سجل عرض السعر (`number`, `customerCode`, `customerNameAr`, `customerNameEn`, `issueDate`, `validUntil`, `currencyCode`, `formattedTotal`, `subtotalFormatted`, `taxFormatted`, `grandTotalFormatted`, `status` من نوع `QuotationStatus`، وقائمة `lines`) مع دالة `copyWith` لتحديث التواريخ والحالة.
 
 ### ب. شجرة الودجات المستقلة (Widget Tree)
+
 | اسم الودجت | النوع | الوظيفة ومكان التوضع |
 | :--- | :--- | :--- |
 | `QuotationsWorkspaceScreen` | `StatefulWidget` | الودجت الجذر لإدارة الثيم، اللغة، القائمة الجانبية، البحث، الفلاتر، العرض المحدد، والتحقق من التواريخ والتأكيد. |
@@ -82,6 +85,7 @@
 ## 5. الأنماط والتأثيرات البصرية (Styles & Transitions)
 
 ### أ. نظام الألوان والثيم (`QuotationsPalette` — WCAG 2.2 AA)
+
 تلتزم الشاشة بالأسطح المسطحة وحدود `1px` بدون تدرجات لونية زخرفية:
 
 | الدور اللوني | الوضع الفاتح (`light`) | الوضع الداكن (`dark`) | الاستخدام |
@@ -101,12 +105,14 @@
 | `danger` / `onDanger` | `#FFEBE9` / `#A40E26` | `#331418` / `#FF7B72` | شارة «منتهي الصلاحية» وأخطاء التحقق من التواريخ |
 
 ### ب. الخطوط والمسافات والانحناءات (`QuotationsTypography`, `QuotationsSpacing`, `QuotationsRadii`)
+
 - **الخطوط**:
   - `IBM Plex Sans Arabic` للنصوص العامة (`display: 24px`, `heading: 18px`, `body: 14px`, `label: 13px`, `caption: 12px`).
   - `IBM Plex Mono` لأرقام العروض، التواريخ، الكميات، والمبالغ (`numeric: 14px` و`heading(numeric: true)` بحجم `18px` مع `FontFeature.tabularFigures()` وفرض `TextDirection.ltr`).
 - **المسافات والانحناءات**: سلم مسافات موحد (`4, 8, 12, 16, 24, 32`)، وانحناء `6px` للبطاقات وعناصر التحكم، و`9999px` للشارات الدائرية.
 
 ### ج. الحالات البصرية والانتقالات (Visual States & Transitions)
+
 - **التحويم (`Hover`)**: انتقال سلس بمدة `120ms` عبر `AnimatedContainer` في `_UtilityIconButton`، `_LanguagePillOption`، `_SidebarNavTile`، `_UserAvatarChip`، وصفوف `_QuotationTableRow`.
 - **الزر الأساسي وحالة التعطيل/التحميل (`_PrimaryButton`)**: يستخدم `AnimatedOpacity` (`120ms`) بشفافية `0.9` عند التحويم، و`0.5` عند التعطيل (`!enabled`) مع تغيير الخلفية إلى `palette.subtle`، ويعرض مؤشر تحميل دائري `CircularProgressIndicator` بقطر `16px` أثناء تنفيذ التأكيد.
 - **تمييز الصفوف والتركيز**: الصف المحدد يأخذ لون `palette.info.withValues(alpha: 0.6)`، والصفوف المتناوبة تأخذ `palette.subtle.withValues(alpha: 0.5)` في جدول العروض و`0.4` في جدول البنود، بينما تأخذ حقول التواريخ والأزرار إطار تركيز بسمك `2px` بلون `palette.focusRing` (أو `palette.onDanger` عند خطأ التاريخ).

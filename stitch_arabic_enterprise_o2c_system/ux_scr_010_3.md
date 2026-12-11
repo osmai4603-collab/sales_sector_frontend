@@ -11,6 +11,7 @@
 تُمثّل شاشة **متأخرات التسليم (`UX-SCR-010`)** التبويب التشغيلي الثاني ضمن مركز تقارير العمليات وأعمار الديون، وتهدف إلى تمكين فرق المبيعات واللوجستيات من متابعة أوامر البيع المؤكدة التي لم يكتمل تسليمها بعد.
 
 تهدف الشاشة إلى تحقيق الوظائف التالية:
+
 1. **رصد فجوات التسليم (Fulfillment Gaps):** عرض مقارنة واضحة بين الكمية المطلوبة (`requestedQty`)، والكمية المُسلّمة (`deliveredQty`)، والكمية المتبقية (`remainingQty`) لكل أمر بيع.
 2. **تصنيف حالة التسليم بصرياً:** التمييز الفوري بين الأوامر ذات **التسليم الجزئي (`partial`)** والأوامر التي لا تزال **بانتظار التسليم (`pending`)** عبر شارات دلالية (`DeliveryStatusBadge`).
 3. **الشفافية التشغيلية (NFR-005):** تنبيه المستخدم إلى أن أرقام التقرير تعتمد على إسقاطات شبه آنية مع توفير زر **تحديث يدوي** لإعادة الاستعلام.
@@ -52,12 +53,14 @@ Directionality (RTL / LTR)
 ## 3. المكونات الداخلية (Component Breakdown)
 
 ### أ. نماذج البيانات المحقونة (Injected Data Models)
+
 - `BacklogScopeModel`: بيانات المستأجر والشركة والمستخدم الحالي.
 - `BacklogNavItemModel`: عناصر القائمة الجانبية للوحدات الجاهزة (3 عناصر) والمقفلة (7 عناصر).
 - `FulfillmentBacklogRowModel`: نموذج صف متأخرات التسليم (`orderNumber`, `customerNameAr`, `customerNameEn`, `orderDate`, `requestedQty`, `deliveredQty`, `remainingQty`, `status`).
 - `FulfillmentBacklogData`: النموذج الجذري المحقون في `ReportsFulfillmentBacklogScreen`.
 
 ### ب. المكونات المرئية (UI Widgets)
+
 1. **الشريط العلوي (`BacklogTopUtilityBar`):**
    - `_UtilityIconButton` (طي/توسيع القائمة وتبديل الثيم)، `_ScopePillBadge`، `_LanguageSwitcherPill` (`_LanguagePillOption`)، و`_UserAvatarChip`.
 2. **القائمة الجانبية (`BacklogNavigationSidebar`):**
@@ -92,6 +95,7 @@ Directionality (RTL / LTR)
 ## 5. الأنماط والتأثيرات البصرية (Styles & Transitions)
 
 ### أ. نظام الألوان (`BacklogPalette` — Flat & WCAG 2.2 AA)
+
 تلتزم الشاشة بأسطح مسطحة (`Zero Gradients` و`Zero Drop Shadows`) مع حدود `1px`:
 
 | الرمز (Token) | الوضع الفاتح (Light) | الوضع الداكن (Dark) | الاستخدام الرئيسي |
@@ -107,14 +111,17 @@ Directionality (RTL / LTR)
 | `warning` / `onWarning` | `#FFF8C5` / `#7D4E00` | `#2D2206` / `#D29922` | شارة `تسليم جزئي` |
 
 ### ب. الخطوط والطباعة (`BacklogTypography`)
+
 - **النصوص العربية والإنجليزية:** `IBM Plex Sans Arabic` (`display: 24px w600`، `heading: 18px w600`، `body: 14px w400`، `label: 13px w500`، `caption: 12px w400`).
 - **الأرقام والمعرّفات (`orderNumber`, `orderDate`, الكميات):** `IBM Plex Mono` (`14px w500` و`w600` للكمية المتبقية) مع `FontFeature.tabularFigures()` واتجاه `LTR` صريح.
 
 ### ج. المسافات والانحناءات (`BacklogSpacing` & `BacklogRadii`)
+
 - **المسافات:** `xs = 4px`، `sm = 8px`، `md = 12px`، `lg = 16px`، `xl = 24px`، `xxl = 32px`.
 - **الاستدارة:** `control = 6px`، `card = 6px`، `pill = 9999px` (لشارات الحالة والنطاق ومبدّل اللغة).
 
 ### د. التأثيرات الانتقالية (Animations & State Transitions)
+
 1. **انتقالات التمرير والتركيز (`AnimatedContainer` — `120ms`):**
    - مطبّقة في `_UtilityIconButton`، `_LanguagePillOption`، `_UserAvatarChip`، `_SidebarNavTile`، `BacklogRefreshButton`، `_ReportTabButton`، و`_BacklogTableRow`.
 2. **حالة التحديث اليدوي (`BacklogRefreshButton`):**

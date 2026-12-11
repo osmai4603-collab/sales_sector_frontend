@@ -11,6 +11,7 @@
 تُمثّل شاشة **محاكي التسعير (`UX-SCR-004`)** بيئة محاكاة تفاعلية لحظية (Interactive Pricing Sandbox) تتيح لمشغلي المبيعات اختبار سيناريوهات التسعير والخصومات والضرائب قبل إصدار عروض الأسعار أو أوامر البيع الرسمية.
 
 تهدف الشاشة إلى تحقيق الوظائف التالية:
+
 1. **إدارة سطور التسعير ديناميكياً:** السماح بإضافة سطور أصناف جديدة، وتعديل الكمية (`quantity`) وسعر الوحدة (`unitPrice`) وخصم السطر (`lineDiscount`) مباشرة داخل الجدول، وحذف أي سطر غير مطلوب.
 2. **ضبط سياق التسعير العام:** اختيار العملة (`YER` أو `SAR`) وتحديد نسبة خصم المستند الإجمالي (`%`) مع حساب الأثر الضريبي والمالي فوراً.
 3. **الحساب اللحظي والاعتماد الإداري:** إعادة حساب المجموع الفرعي، وخصومات السطور، وخصم المستند، والضريبة المعدلة، والإجمالي النهائي، مع إظهار تنبيه تحذيري تلقائي (`يتطلب اعتماد المدير للخصم`) عندما تتجاوز نسبة الخصم الفعلية عتبة الاعتماد (`approvalThresholdPercent = 5.0%`).
@@ -61,6 +62,7 @@ Directionality (RTL / LTR)
 ## 3. المكونات الداخلية (Component Breakdown)
 
 ### أ. نماذج البيانات المحقونة والحسابية (Injected & Computed Models)
+
 - `PricingScopeModel`: بيانات المستأجر والشركة والمستخدم الحالي.
 - `PricingNavItemModel`: عناصر القائمة الجانبية للوحدات الجاهزة والمقفلة.
 - `CurrencyOptionModel`: خيارات العملات المتاحة (`code`, `labelAr`, `labelEn`).
@@ -69,6 +71,7 @@ Directionality (RTL / LTR)
 - `PricingSimulatorData`: النموذج الجذري المحقون في `PricingSimulatorScreen`.
 
 ### ب. المكونات المرئية (UI Widgets)
+
 1. **الشريط العلوي (`PricingTopUtilityBar`):**
    - `_UtilityIconButton` (طي القائمة وتبديل الثيم)، `_ScopePillBadge`، `_LanguageSwitcherPill` (`_LanguagePillOption`)، و`_UserAvatarChip`.
 2. **القائمة الجانبية (`PricingNavigationSidebar`):**
@@ -111,6 +114,7 @@ Directionality (RTL / LTR)
 ## 5. الأنماط والتأثيرات البصرية (Styles & Transitions)
 
 ### أ. نظام الألوان (`PricingPalette` — Flat & WCAG 2.2 AA)
+
 تعتمد الشاشة أسطحاً مسطحة تماماً (`Zero Gradients` و`Zero Drop Shadows`) مع حدود `1px`:
 
 | الرمز (Token) | الوضع الفاتح (Light) | الوضع الداكن (Dark) | الاستخدام الرئيسي |
@@ -129,14 +133,17 @@ Directionality (RTL / LTR)
 | `danger` / `onDanger` | `#FFEBE9` / `#A40E26` | `#331418` / `#FF7B72` | حالة التمرير على زر حذف السطر |
 
 ### ب. الخطوط والطباعة (`PricingTypography`)
+
 - **النصوص العربية والإنجليزية:** `IBM Plex Sans Arabic` (`display: 24px w600`، `heading: 18px w600`، `body: 14px w400`، `label: 13px w500`، `caption: 12px w400`).
 - **الأرقام والمبالغ (`formatDecimal3`):** `IBM Plex Mono` (`14px w500/w600` و`18px w600` للإجمالي النهائي) مع `FontFeature.tabularFigures()` واتجاه `LTR` صريح وفواصل آلاف مع 3 خانات عشرية.
 
 ### ج. المسافات والانحناءات (`PricingSpacing` & `PricingRadii`)
+
 - **المسافات:** `xs = 4px`، `sm = 8px`، `md = 12px`، `lg = 16px`، `xl = 24px`، `xxl = 32px`.
 - **الاستدارة:** `control = 6px`، `card = 6px`، `pill = 9999px` (لشارات النطاق والاعتماد ومبدّل اللغة).
 
 ### د. التأثيرات الانتقالية (Animations & State Transitions)
+
 1. **انتقالات الخلفية والحدود (`AnimatedContainer` — `120ms`):**
    - مطبّقة في `_UtilityIconButton`، `_LanguagePillOption`، `_UserAvatarChip`، `_SidebarNavTile`، `_DeleteLineButton`، و`_SecondaryButton` لإعطاء استجابة بصرية فورية عند التمرير أو التركيز.
 2. **انتقالات الشفافية (`AnimatedOpacity` — `120ms`):**

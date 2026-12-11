@@ -34,7 +34,9 @@
 ## 3. المكونات الداخلية (Component Breakdown)
 
 ### أ. نماذج البيانات المحقونة (Domain Models)
+
 تُحقن البيانات في `DeliveryRecordingScreen` عبر `DeliveryRecordingData`:
+
 - **`DeliveryScopeModel`**: بيانات المستأجر (`tenantId`)، الشركة (`companyId`)، اسم المستخدم، والحرف الأول (`userInitial`).
 - **`DeliveryNavItemModel`**: عناصر التنقل الجانبي المصنفة إلى `ready` و`commerce` مع خصائص `isActive` و`isDisabled`.
 - **`DeliveryHistoryModel`**: سجل تسليم سابق (`deliveryNumber`, `orderNumber`, `deliveryDate`, `lineCount`, و`status` من نوع `DeliveryRecordStatus.recordedFinal`).
@@ -42,6 +44,7 @@
 - **`ConfirmedOrderDeliveryContext`**: سياق الأمر المؤكد (`orderNumber`, `customerNameAr/En`, `deliveryDate`, وقائمة `lines`) مع خصائص محسوبة (`allLinesValid`, `hasAnyQuantityToDeliver`, `canSubmit`).
 
 ### ب. شجرة الودجات المستقلة (Widget Tree)
+
 | اسم الودجت | النوع | الوظيفة ومكان التوضع |
 | :--- | :--- | :--- |
 | `DeliveryRecordingScreen` | `StatefulWidget` | الودجت الجذر لإدارة الثيم، اللغة، القائمة الجانبية، سجل التسليمات (`_deliveries`)، سياق الأمر (`_activeOrder`)، وحالة التحميل (`_isSubmitting`). |
@@ -80,6 +83,7 @@
 ## 5. الأنماط والتأثيرات البصرية (Styles & Transitions)
 
 ### أ. نظام الألوان والثيم (`DeliveryPalette` — WCAG 2.2 AA)
+
 تعتمد الشاشة أسطحاً مسطحة بحدود `1px` بدون تدرجات لونية زخرفية:
 
 | الدور اللوني | الوضع الفاتح (`light`) | الوضع الداكن (`dark`) | الاستخدام |
@@ -99,12 +103,14 @@
 | `danger` / `onDanger` | `#FFEBE9` / `#A40E26` | `#331418` / `#FF7B72` | حالة خطأ تجاوز الكمية المتبقية في `DeliveryQuantityInput` |
 
 ### ب. الخطوط والمسافات والانحناءات (`DeliveryTypography`, `DeliverySpacing`, `DeliveryRadii`)
+
 - **الخطوط**:
   - `IBM Plex Sans Arabic` للنصوص العامة (`display: 24px`, `heading: 18px`, `body: 14px`, `label: 13px`, `caption: 12px`).
   - `IBM Plex Mono` لأرقام التسليمات والأوامر والكميات والتواريخ (`numeric` مع `FontFeature.tabularFigures()` وفرض `TextDirection.ltr`).
 - **المسافات والانحناءات**: سلم مسافات موحد (`4, 8, 12, 16, 24, 32`)، وانحناء `6px` للبطاقات وعناصر التحكم، و`9999px` للشارات الدائرية.
 
 ### ج. الحالات البصرية والانتقالات (`DeliveryMotion`)
+
 - **الانتقالات الزمنية**: تستخدم `DeliveryMotion.stateChange` (`100ms`, `Curves.easeOut`) عبر `AnimatedContainer` في `DeliveryActionButton` و`DeliveryIconButton` و`_LanguageOption` و`_UserProfileButton` و`_SidebarNavTile`.
 - **تفاعل الأزرار وحقل الكمية**:
   - تتغير شفافية الزر الأساسي إلى `0.9` عند التحويم، و`0.82` عند الضغط، و`0.5` عند التعطيل، مع عرض `CircularProgressIndicator` بقطر `16px` أثناء الحفظ.
