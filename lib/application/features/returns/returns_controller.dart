@@ -1,0 +1,104 @@
+import 'package:sales_api/sales_api.dart';
+
+import '../../../core/di/injection.dart';
+import '../../../ui/widgets/global_error_controller.dart';
+import '../../core/application_core.dart';
+import '../../mappers/mappers.dart';
+import '../../models/models.dart';
+import '../../../repositories/repositories.dart';
+
+class ReturnsController
+    extends BaseController<PagedState<SalesReturnViewModel>> {
+  ReturnsController({
+    ReturnsRepository? repository,
+    GlobalErrorController? globalErrorController,
+  }) : _repository = repository ?? sl<ReturnsRepository>(),
+       super(
+         const PagedInitial(),
+         globalErrorController: globalErrorController,
+       );
+
+  final ReturnsRepository _repository;
+  AsyncViewState<SalesReturnViewModel> detailState =
+      const AsyncInitial<SalesReturnViewModel>();
+  CommandState<SalesReturnViewModel> commandState =
+      const CommandIdle<SalesReturnViewModel>();
+  int _pageSize = 20;
+  String? _status;
+
+  Future<void> load({int page = 1, int pageSize = 20, String? status}) async {
+    _pageSize = pageSize;
+    _status = status;
+    emit(PagedLoadingFirstPage<SalesReturnViewModel>());
+    final result = await _repository.list(
+      page: page,
+      pageSize: pageSize,
+      status: status,
+    );
+    if (isClosed) return;
+    if (result.isSuccess) {
+      final items = result.data.items.map(ReturnsMapper.fromApi).toList();
+      emit(
+        items.isEmpty
+            ? PagedEmpty<SalesReturnViewModel>()
+            : PagedSuccess<SalesReturnViewModel>(
+                items: items,
+                page: result.data.page,
+                pageSize: result.data.pageSize,
+                total: result.data.total,
+              ),
+      );
+    } else {
+      emit(PagedFailure<SalesReturnViewModel>(result.error));
+    }
+  }
+
+  Future<void> refresh() => load(page: 1, pageSize: _pageSize, status: _status);
+  Future<void> list({int page = 1, int pageSize = 20, String? status}) =>
+      load(page: page, pageSize: pageSize, status: status);
+
+  Future<void> get(String id) async {
+    detailState = const AsyncLoading<SalesReturnViewModel>();
+    final result = await _repository.get(id);
+    if (isClosed) return;
+    detailState = result.isSuccess
+        ? AsyncSuccess(ReturnsMapper.fromApi(result.data))
+        : AsyncFailure<SalesReturnViewModel>(result.error);
+  }
+
+  Future<CommandState<SalesReturnViewModel>> request(
+    SalesReturnViewModel input,
+  ) => _transition(
+    'returns.request',
+    () => _repository.request(ReturnsMapper.toRequest(input)),
+  );
+
+  Future<CommandState<SalesReturnViewModel>> approve(String id) =>
+      _transition('returns.approve.$id', () => _repository.approve(id));
+  Future<CommandState<SalesReturnViewModel>> inspect(String id) =>
+      _transition('returns.inspect.$id', () => _repository.inspect(id));
+  Future<CommandState<SalesReturnViewModel>> complete(String id) =>
+      _transition('returns.complete.$id', () => _repository.complete(id));
+  Future<CommandState<SalesReturnViewModel>> reject(String id) =>
+      _transition('returns.reject.$id', () => _repository.reject(id));
+
+  Future<CommandState<SalesReturnViewModel>> _transition(
+    String key,
+    Future<ApiResult<SalesReturn>> Function() action,
+  ) async {
+    final result = await runCommandState(
+      () async {
+        final response = await action();
+        return response.isSuccess
+            ? ApiSuccess<SalesReturnViewModel>(
+                ReturnsMapper.fromApi(response.data),
+              )
+            : ApiFailure<SalesReturnViewModel>(response.error);
+      },
+      key: key,
+      onState: (value) => commandState = value,
+    );
+    if (result is CommandSuccess<SalesReturnViewModel>) await refresh();
+    return result ?? commandState;
+  }
+}

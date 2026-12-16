@@ -3,6 +3,7 @@ import 'package:sales_api/sales_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../repositories/repositories.dart';
+import '../../application/features/features.dart';
 import '../auth/auth_service.dart';
 import '../config/app_config.dart';
 import '../network/network.dart';
@@ -119,11 +120,95 @@ Future<void> configureDependencies({
   }
 
   _registerRepositories(getIt);
+  _registerControllers(getIt);
   if (!getIt.isRegistered<AuthService>() &&
       getIt.isRegistered<TokenStorageProvider>() &&
       getIt.isRegistered<AuthRepository>()) {
     getIt.registerLazySingleton<AuthService>(
       () => AuthService(getIt<AuthRepository>(), getIt<TokenStorageProvider>()),
+    );
+  }
+}
+
+void _registerControllers(GetIt getIt) {
+  if (!getIt.isRegistered<CustomersController>()) {
+    getIt.registerFactory<CustomersController>(
+      () => CustomersController(
+        repository: getIt<CustomersRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<CatalogController>()) {
+    getIt.registerFactory<CatalogController>(
+      () => CatalogController(
+        repository: getIt<CatalogRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<PricingController>()) {
+    getIt.registerFactory<PricingController>(
+      () => PricingController(
+        repository: getIt<PricingRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<QuotationsController>()) {
+    getIt.registerFactory<QuotationsController>(
+      () => QuotationsController(
+        repository: getIt<QuotationsRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<OrdersController>()) {
+    getIt.registerFactory<OrdersController>(
+      () => OrdersController(
+        repository: getIt<OrdersRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<FulfillmentController>()) {
+    getIt.registerFactory<FulfillmentController>(
+      () => FulfillmentController(
+        repository: getIt<FulfillmentRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<InvoicingController>()) {
+    getIt.registerFactory<InvoicingController>(
+      () => InvoicingController(
+        repository: getIt<InvoicingRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<PaymentsController>()) {
+    getIt.registerFactory<PaymentsController>(
+      () => PaymentsController(
+        repository: getIt<PaymentsRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<ReturnsController>()) {
+    getIt.registerFactory<ReturnsController>(
+      () => ReturnsController(
+        repository: getIt<ReturnsRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<ReportsController>()) {
+    getIt.registerFactory<ReportsController>(
+      () => ReportsController(
+        repository: getIt<ReportsRepository>(),
+        globalErrorController: getIt<GlobalErrorController>(),
+      ),
     );
   }
 }

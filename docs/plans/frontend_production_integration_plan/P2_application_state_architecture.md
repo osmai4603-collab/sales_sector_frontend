@@ -34,9 +34,9 @@
   3. كتابة اختبارات وحدة تغطي تحولات الحالة ومنع الإرسال المزدوج وتوجيه الأخطاء.
 - **الاعتماديات:** `P2-01`.
 - **معايير القبول:**
-  - [ ] وجود `lib/application/core/` مع تغطية كاملة لحالات `Loading / Error / Empty / Success / Submitting`.
-  - [ ] وجود حارس منع الإرسال المزدوج وتكامل موثق مع `GlobalErrorController`.
-  - [ ] نجاح اختبارات الوحدة في `test/application/core/` و`flutter analyze`.
+  - [x] وجود `lib/application/core/` مع تغطية كاملة لحالات `Loading / Error / Empty / Success / Submitting`.
+  - [x] وجود حارس منع الإرسال المزدوج وتكامل موثق مع `GlobalErrorController`.
+  - [x] نجاح اختبارات الوحدة في `test/application/core/` و`flutter analyze`.
 - **ملاحظة التوازي:** متوازية ضمن `G-P2-A` مع `P2-03` و`P2-05`.
 
 ---
@@ -71,9 +71,9 @@
   4. كتابة اختبارات وحدة لكل Controller باستخدام مستودعات وهمية (`Fake`/`Mock`) تغطي النجاح والفشل والبيانات الفارغة.
 - **الاعتماديات:** `P2-02`، `P2-03`.
 - **معايير القبول:**
-  - [ ] وجود Controller مختبر لكل وحدة من الوحدات العشر في `lib/application/features/`.
-  - [ ] تسجيل جميع الـ Controllers في `injection.dart` مع اختبار استرجاعها من `GetIt`.
-  - [ ] نجاح جميع اختبارات `test/application/` و`flutter analyze`.
+  - [x] وجود Controller مختبر لكل وحدة من الوحدات العشر في `lib/application/features/`.
+  - [x] تسجيل جميع الـ Controllers في `injection.dart` مع اختبار استرجاعها من `GetIt`.
+  - [x] نجاح جميع اختبارات `test/application/` و`flutter analyze`.
 
 ---
 
