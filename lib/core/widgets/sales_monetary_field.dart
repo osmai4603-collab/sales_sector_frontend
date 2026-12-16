@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../themes/design_tokens.dart';
+import '../utils/currency_places.dart';
 
 /// Monetary decimal-string input (`UX-CMP-004`, `NFR-003`).
 ///
@@ -23,13 +24,15 @@ class SalesMonetaryField extends StatelessWidget {
     this.readOnly = false,
     this.autofocus = false,
     this.isRequired = false,
-    this.decimalPlaces = 2,
+    this.decimalPlaces,
     this.allowNegative = false,
+    this.currencyCode,
   });
 
   final TextEditingController controller;
   final String? label;
   final String? currency;
+  final String? currencyCode;
   final String? helperText;
   final String? errorText;
   final ValueChanged<String>? onChanged;
@@ -38,8 +41,14 @@ class SalesMonetaryField extends StatelessWidget {
   final bool readOnly;
   final bool autofocus;
   final bool isRequired;
-  final int decimalPlaces;
+  final int? decimalPlaces;
   final bool allowNegative;
+
+  int get effectiveDecimalPlaces {
+    if (decimalPlaces != null) return decimalPlaces!;
+    final code = currencyCode ?? currency;
+    return code == null ? 2 : CurrencyPlaces.placesFor(code);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +69,7 @@ class SalesMonetaryField extends StatelessWidget {
       style: tokens.numericStyle,
       inputFormatters: [
         _DecimalTextInputFormatter(
-          decimalPlaces: decimalPlaces,
+          decimalPlaces: effectiveDecimalPlaces,
           allowNegative: allowNegative,
         ),
       ],
@@ -111,7 +120,9 @@ class _DecimalTextInputFormatter extends TextInputFormatter {
     }
 
     final sign = allowNegative ? '-?' : '';
-    final pattern = RegExp('^$sign\\d*(\\.\\d{0,$decimalPlaces})?\$');
+    final pattern = decimalPlaces == 0
+        ? RegExp('^$sign\\d*\$')
+        : RegExp('^$sign\\d*(\\.\\d{0,$decimalPlaces})?\$');
     if (!pattern.hasMatch(normalized)) return oldValue;
 
     return newValue.copyWith(

@@ -1,13 +1,20 @@
-# ARD-P1-01 — Shared Theme and Design Tokens
+# ARD-P1-01 — Document and Contract Baseline Alignment
 
 - **Phase/task:** P1 / P1-01
-- **Status:** Verified
-- **Date:** 2026-12-11
+- **Status:** Approved
+- **Date:** 2026-12-17
+- **Backend baseline:** `31e4abd`
 
 ## Decision
 
-Use the shared `SalesCoreTheme` and semantic `SalesThemeTokens` instead of per-screen palettes, preserving light/dark themes and standard/compact density.
+Adopt commit `31e4abd` as the canonical backend contract baseline for `docs/ui-requirements/` and close only the documented GET capability gaps that are disproven by the OpenAPI contract and `SalesClient`.
 
 ## Implementation and verification
 
-Theme tokens and shared widgets live under `lib/core/themes/` and `lib/core/widgets/`. `test/theme_test.dart` verifies palette, typography, spacing, contrast, numeric direction, and shared control behavior. The full suite passes; repository analysis has no errors or warnings. See [ARD-P5-02](ARD-P5-02.md) for final gate output.
+- `docs/ui-requirements/README.md` identifies `31e4abd` consistently with `docs/README.md`.
+- `GAP-001` is closed because OpenAPI defines list/detail GET routes for customers, quotations, orders, deliveries, invoices, payments, and returns.
+- `GAP-002` is closed because OpenAPI defines `GET /api/v1/uoms` and `CatalogApi.listUoms` is the matching SalesClient surface.
+- The matching table in `docs/ui-requirements/README.md` covers customers, catalog/UOM, quotations, orders, fulfillment, invoicing, payments, returns, reports, and observability.
+- Recorded differences remain explicit: unpaginated product GET (`GAP-003`) and report parameters not documented by OpenAPI.
+- Verification found no remaining stale `8b59712` references in `docs/ui-requirements/`.
+- The task changed documentation under `docs/ui-requirements/` and no Dart or `packages/sales_api/` source.

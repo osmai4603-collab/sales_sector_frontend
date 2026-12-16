@@ -5,34 +5,17 @@ import 'package:flutter/material.dart';
 import '../../core/network/session_controller.dart';
 import '../widgets/session_expired_modal.dart';
 
-class SessionScope {
-  const SessionScope({
-    this.tenantId = 'tenant-01',
-    this.companyId = 'comp-ye-01',
-    this.userId = 'user-01',
-    this.roles = const {
-      'sales.read',
-      'sales.create',
-      'sales.modify',
-      'sales.approve',
-    },
-  });
-
-  final String tenantId;
-  final String companyId;
-  final String userId;
-  final Set<String> roles;
-}
-
 class SessionScopeGuard extends StatefulWidget {
   const SessionScopeGuard({
     super.key,
     required this.controller,
     required this.child,
+    this.onReauthenticate,
   });
 
   final SessionController controller;
   final Widget child;
+  final Future<bool> Function()? onReauthenticate;
 
   @override
   State<SessionScopeGuard> createState() => _SessionScopeGuardState();
@@ -41,6 +24,7 @@ class SessionScopeGuard extends StatefulWidget {
 class _SessionScopeGuardState extends State<SessionScopeGuard> {
   StreamSubscription<SessionEvent>? _subscription;
   bool _expired = false;
+  bool _reauthenticating = false;
 
   @override
   void initState() {
@@ -71,11 +55,23 @@ class _SessionScopeGuardState extends State<SessionScopeGuard> {
       children: [
         widget.child,
         if (_expired)
-          SessionExpiredModalOverlay(
-            onReauthenticate: () =>
-                widget.controller.emit(SessionEvent.restored),
-          ),
+          SessionExpiredModalOverlay(onReauthenticate: _reauthenticate),
       ],
     );
+  }
+
+  Future<void> _reauthenticate() async {
+    if (_reauthenticating) return;
+    setState(() => _reauthenticating = true);
+    try {
+      final reauthenticated =
+          await (widget.onReauthenticate?.call() ?? Future.value(false));
+      if (!mounted) return;
+      if (reauthenticated) {
+        widget.controller.emit(SessionEvent.restored);
+      }
+    } finally {
+      if (mounted) setState(() => _reauthenticating = false);
+    }
   }
 }

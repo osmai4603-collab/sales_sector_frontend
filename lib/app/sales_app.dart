@@ -35,7 +35,7 @@ class _SalesAppState extends State<SalesApp> {
       initialThemeMode: widget.initialThemeMode,
     );
     _uiState.addListener(_onUiStateChanged);
-    _errorController = GlobalErrorController();
+    _errorController = sl<GlobalErrorController>();
     _appRouter = AppRouter(
       uiState: _uiState,
       sessionController: sl(),
@@ -48,7 +48,7 @@ class _SalesAppState extends State<SalesApp> {
   @override
   void dispose() {
     _uiState.removeListener(_onUiStateChanged);
-    _appRouter.router.dispose();
+    _appRouter.dispose();
     _errorController.dispose();
     _uiState.dispose();
     super.dispose();

@@ -73,9 +73,12 @@ class SalesClient {
     return result;
   }
 
-  Future<ApiResult<UserAuth>> refreshToken() async {
+  Future<ApiResult<UserAuth>> refreshToken({String? refreshToken}) async {
     final result = await _api.post(
       endpoint: '/auth/refresh',
+      data: refreshToken == null
+          ? null
+          : {'refresh_token': refreshToken},
       fromJson: UserAuth.fromJson,
     );
     if (result.isSuccess) {

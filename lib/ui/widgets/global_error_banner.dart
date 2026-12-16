@@ -8,11 +8,13 @@ class GlobalErrorAlertBanner extends StatelessWidget {
     super.key,
     required this.status,
     required this.message,
+    this.code,
     required this.correlationId,
   });
 
   final int status;
   final String message;
+  final String? code;
   final String? correlationId;
 
   @override
@@ -31,6 +33,7 @@ class GlobalErrorAlertBanner extends StatelessWidget {
         title: isArabic
             ? 'تعذر إكمال الطلب ($status)'
             : 'Request failed ($status)',
+        errorCode: code,
         message: message,
         tone: tone,
         correlationId: correlationId,

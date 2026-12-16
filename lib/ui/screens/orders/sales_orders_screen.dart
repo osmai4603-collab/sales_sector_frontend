@@ -22,7 +22,7 @@ class SalesOrdersScreen extends StatefulWidget {
     super.key,
     this.initialOrderId,
     this.order,
-    this.currentUserId = 'user-01',
+    this.currentUserId = '',
     this.onApprove,
     this.onConfirm,
     this.onCancel,
@@ -48,8 +48,7 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
   @override
   void initState() {
     super.initState();
-    _order =
-        widget.order ?? SalesOrderData.sample(id: widget.initialOrderId);
+    _order = widget.order ?? SalesOrderData.sample(id: widget.initialOrderId);
   }
 
   @override
@@ -57,15 +56,13 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.order != widget.order ||
         oldWidget.initialOrderId != widget.initialOrderId) {
-      _order =
-          widget.order ?? SalesOrderData.sample(id: widget.initialOrderId);
+      _order = widget.order ?? SalesOrderData.sample(id: widget.initialOrderId);
       _actionFeedback = null;
       _actionSucceeded = null;
     }
   }
 
-  bool get _isArabic =>
-      Localizations.localeOf(context).languageCode == 'ar';
+  bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
 
   void _approve(SalesOrderApprovalData approval) {
     if (widget.onApprove != null) {
@@ -156,10 +153,7 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
           final detailContent = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              OrderLinesTable(
-                lines: _order.lines,
-                currency: _order.currency,
-              ),
+              OrderLinesTable(lines: _order.lines, currency: _order.currency),
               SizedBox(height: tokens.spacing.medium),
               OrderApprovalsPanel(
                 approvals: _order.approvals,

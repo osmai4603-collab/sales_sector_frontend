@@ -16,6 +16,7 @@ class SalesNoticeBanner extends StatelessWidget {
     this.title,
     this.tone = SalesStatusTone.info,
     this.correlationId,
+    this.errorCode,
     this.onCopied,
     this.copyTooltip = 'Copy correlation ID',
     this.copiedMessage = 'Copied',
@@ -26,6 +27,7 @@ class SalesNoticeBanner extends StatelessWidget {
   final String? title;
   final SalesStatusTone tone;
   final String? correlationId;
+  final String? errorCode;
   final VoidCallback? onCopied;
   final String copyTooltip;
   final String copiedMessage;
@@ -79,6 +81,17 @@ class SalesNoticeBanner extends StatelessWidget {
                       height: 1.5,
                     ),
                   ),
+                  if (errorCode != null && errorCode!.isNotEmpty) ...[
+                    SizedBox(height: tokens.spacing.extraSmall),
+                    Text(
+                      errorCode!,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: foreground,
+                        fontFamilyFallback: SalesFonts.numeric,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   if (hasCorrelation) ...[
                     SizedBox(height: tokens.spacing.small),
                     Row(

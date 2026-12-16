@@ -4,11 +4,13 @@ class GlobalErrorData {
   const GlobalErrorData({
     required this.status,
     required this.message,
+    this.code,
     this.correlationId,
   });
 
   final int status;
   final String message;
+  final String? code;
   final String? correlationId;
 }
 

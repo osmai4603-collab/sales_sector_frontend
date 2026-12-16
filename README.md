@@ -12,14 +12,18 @@
 
 ```bash
 flutter pub get
-flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8080
+flutter run -d chrome \
+  --dart-define=APP_ENV=dev \
+  --dart-define=API_BASE_URL=http://127.0.0.1:8080
 ```
 
 يمكن تغيير عنوان الخادم دون تعديل الكود عبر `--dart-define=API_BASE_URL=...`،
 أو عند البناء:
 
 ```bash
-flutter build web --release --dart-define=API_BASE_URL=https://sales.example.com
+flutter build web --release \
+  --dart-define=APP_ENV=prod \
+  --dart-define=API_BASE_URL=https://sales.example.com
 ```
 
 ## فحوصات الجودة

@@ -5,6 +5,7 @@ import 'user_model.dart';
 class UserAuth extends Equatable {
   final String accessToken;
   final String refreshToken;
+  final String idToken;
   final String tokenType;
   final int expiresIn;
   final UserModel user;
@@ -13,6 +14,7 @@ class UserAuth extends Equatable {
     required this.accessToken,
     required this.expiresIn,
     required this.refreshToken,
+    this.idToken = '',
     required this.tokenType,
     required this.user,
   });
@@ -21,6 +23,7 @@ class UserAuth extends Equatable {
   List<Object?> get props => [
     accessToken,
     refreshToken,
+    idToken,
     tokenType,
     expiresIn,
     user,
@@ -41,6 +44,7 @@ class UserAuth extends Equatable {
     return UserAuth(
       accessToken: (data['access_token'] ?? '').toString(),
       refreshToken: (data['refresh_token'] ?? '').toString(),
+      idToken: (data['id_token'] ?? '').toString(),
       tokenType: (data['token_type'] ?? 'Bearer').toString(),
       expiresIn: (data['expires_in'] as num?)?.toInt() ?? 0,
       user: UserModel.fromJson(user),
@@ -51,6 +55,7 @@ class UserAuth extends Equatable {
     return {
       'access_token': accessToken,
       'refresh_token': refreshToken,
+      'id_token': idToken,
       'token_type': tokenType,
       'user_id': user.toJson(),
     };

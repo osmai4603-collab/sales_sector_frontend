@@ -6,13 +6,13 @@
 
 | Need ID | User group | Need/outcome | Validation ID/status | Validation basis | Scope/limitations | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| `NEED-001` | `ACT-001`, `ACT-002` | تسجيل عميل جديد والتحقق من حالته وأهليته للبيع الآجل (وجود عنوان فوترة افتراضي) | `VAL-001` / **Unvalidated** | مستنتج من `CAP-001` و`EVD-005` | لا توجد قائمة عملاء `GET /api/v1/customers` | Unassigned (Product) |
-| `NEED-002` | `ACT-001`, `ACT-002`, `ACT-003` | تصفح المنتجات القابلة للبيع وإضافة أصناف جديدة | `VAL-002` / **Unvalidated** | مستنتج من `CAP-002` و`EVD-006` | لا يوجد endpoint لجلب وحدات القياس `BaseUOMID` | Unassigned (Product) |
+| `NEED-001` | `ACT-001`, `ACT-002` | تسجيل عميل جديد والتحقق من حالته وأهليته للبيع الآجل (وجود عنوان فوترة افتراضي) | `VAL-001` / **Unvalidated** | مستنتج من `CAP-001` و`EVD-005` | قائمة العملاء والتفاصيل متاحتان عبر `GET /api/v1/customers` و`GET /api/v1/customers/{id}` | Unassigned (Product) |
+| `NEED-002` | `ACT-001`, `ACT-002`, `ACT-003` | تصفح المنتجات القابلة للبيع وإضافة أصناف جديدة | `VAL-002` / **Unvalidated** | مستنتج من `CAP-002` و`EVD-006` | وحدات القياس متاحة عبر `GET /api/v1/uoms` (`GAP-002` Closed) | Unassigned (Product) |
 | `NEED-003` | `ACT-001`, `ACT-002`, `ACT-003` | احتساب إجماليات السطور والخصومات والضرائب ومعرفة ما إذا كان الخصم يتطلب اعتماد مدير | `VAL-003` / **Unvalidated** | مستنتج من `CAP-003` و`EVD-007` | مدعوم بالكامل عبر `OPR-010` | Unassigned (Product) |
 | `NEED-004` | `ACT-001`, `ACT-002` | إنشاء عرض سعر وتأكيده قبل انتهاء صلاحيته | `VAL-004` / **Unvalidated** | مستنتج من `CAP-004` و`EVD-008` | إرسال/إلغاء/تحويل عرض السعر غير مكشوفة | Unassigned (Product) |
-| `NEED-005` | `ACT-001`, `ACT-002` | إنشاء أمر بيع، متابعة اعتمادات الخصم/الائتمان، تأكيد الأمر أو إلغاؤه | `VAL-005` / **Unvalidated** | مستنتج من `CAP-005` و`EVD-009` | لا توجد شاشة قائمة/تفاصيل أوامر بدون `GET` | Unassigned (Product) |
+| `NEED-005` | `ACT-001`, `ACT-002` | إنشاء أمر بيع، متابعة اعتمادات الخصم/الائتمان، تأكيد الأمر أو إلغاؤه | `VAL-005` / **Unvalidated** | مستنتج من `CAP-005` و`EVD-009` | قائمة الأوامر والتفاصيل متاحتان عبر `GET /api/v1/orders` و`GET /api/v1/orders/{id}` (`GAP-001` Closed) | Unassigned (Product) |
 | `NEED-006` | `ACT-002` | تسجيل تسليم بضاعة (جزئي أو كلي) لأمر مؤكد | `VAL-006` / **Unvalidated** | مستنتج من `CAP-006` و`EVD-011` | يتطلب معرفة `order_id` و`order_line_id` | Unassigned (Product) |
-| `NEED-007` | `ACT-001`, `ACT-002` | إنشاء فاتورة، اعتمادها وترحيلها (مع احترام SoD)، وإصدار إشعارات دائن/مدين | `VAL-007` / **Unvalidated** | مستنتج من `CAP-007` و`EVD-012` | لا توجد شاشة قائمة/تفاصيل فواتير | Unassigned (Product) |
+| `NEED-007` | `ACT-001`, `ACT-002` | إنشاء فاتورة، اعتمادها وترحيلها (مع احترام SoD)، وإصدار إشعارات دائن/مدين | `VAL-007` / **Unvalidated** | مستنتج من `CAP-007` و`EVD-012` | قائمة الفواتير والتفاصيل متاحتان عبر `GET /api/v1/invoices` و`GET /api/v1/invoices/{id}` (`GAP-001` Closed) | Unassigned (Product) |
 | `NEED-008` | `ACT-002` (و`ACT-004` مستقبلاً) | تسجيل دفعة أو دفعة مقدمة وتخصيصها على فواتير مرحلة أو تسجيل استرداد | `VAL-008` / **Unvalidated** | مستنتج من `CAP-008` و`EVD-013` | `AllocatePayment` محظور بعقد غير متسق (`GAP-009`) | Unassigned (Product) |
 | `NEED-009` | `ACT-001`, `ACT-002` | تقديم طلب إرجاع ومراجعته (اعتماد، فحص، إكمال، أو رفض) | `VAL-009` / **Unvalidated** | مستنتج من `CAP-009` و`EVD-014` | `RejectReturn` محظور لتضارب RBAC (`GAP-008`) | Unassigned (Product) |
 | `NEED-010` | `ACT-001`..`ACT-005` | متابعة ملخص المبيعات، متأخرات التسليم/الفوترة، وأعمار الديون التجارية | `VAL-010` / **Unvalidated** | مستنتج من `CAP-010` و`EVD-015` | يعتمد على إسقاطات غير متزامنة | Unassigned (Product) |
@@ -37,7 +37,7 @@
 - **Backend mapping:** `OPR-004` (`CTR-001`), `OPR-005` (`CTR-002`), `OPR-006` (`CTR-003`).
 - **Evidence:** `EVD-002`, `EVD-005`.
 - **Acceptance criteria:** `AC-001`, `AC-002`, `AC-003`.
-- **Priority/release:** Must / `REL-002` (مشروط بـ `GAP-001`, `GAP-005`, `GAP-010`).
+- **Priority/release:** Must / `REL-002` (مشروط بـ `GAP-005`, `GAP-010`؛ `GAP-001` Closed).
 
 ### `WF-002` — استعراض وإدارة كتالوج المنتجات
 
@@ -103,7 +103,7 @@
 - **Backend mapping:** `OPR-013`..`OPR-016` (`CTR-010`..`CTR-013`).
 - **Evidence:** `EVD-002`, `EVD-009`, `EVD-010`.
 - **Acceptance criteria:** `AC-010`, `AC-011`, `AC-012`, `AC-013`.
-- **Priority/release:** Must / `REL-002` (مشروط بـ `GAP-001`, `GAP-005`, `GAP-007`).
+- **Priority/release:** Must / `REL-002` (مشروط بـ `GAP-005`, `GAP-007`؛ `GAP-001` Closed).
 
 ### `WF-006` — تسجيل التسليم (Fulfillment)
 
@@ -118,7 +118,7 @@
 - **Backend mapping:** `OPR-017` (`CTR-014`).
 - **Evidence:** `EVD-002`, `EVD-011`.
 - **Acceptance criteria:** `AC-014`.
-- **Priority/release:** Must / `REL-002` (مشروط بـ `GAP-001`).
+- **Priority/release:** Must / `REL-002` (`GAP-001` Closed).
 
 ### `WF-007` — الفوترة وإشعارات التسوية (Invoicing & Notes)
 
@@ -132,7 +132,7 @@
 - **Backend mapping:** `OPR-018`..`OPR-021` (`CTR-015`..`CTR-018`).
 - **Evidence:** `EVD-002`, `EVD-012`, `EVD-016`.
 - **Acceptance criteria:** `AC-015`, `AC-016`, `AC-017`.
-- **Priority/release:** Must / `REL-002` (مشروط بـ `GAP-001`, `GAP-005`).
+- **Priority/release:** Must / `REL-002` (مشروط بـ `GAP-005`؛ `GAP-001` Closed).
 
 ### `WF-008` — التحصيل والتخصيص والاسترداد (Payments & Refunds)
 
@@ -156,7 +156,7 @@
 - **Backend mapping:** `OPR-026`..`OPR-030` (`CTR-023`..`CTR-027`).
 - **Evidence:** `EVD-002`, `EVD-014`.
 - **Acceptance criteria:** `AC-020`, `AC-021`.
-- **Priority/release:** Should / `REL-003` (مشروط بـ `GAP-001`, `GAP-008`).
+- **Priority/release:** Should / `REL-003` (مشروط بـ `GAP-008`؛ `GAP-001` Closed).
 
 ### `WF-010` — التقارير التشغيلية والمالية
 

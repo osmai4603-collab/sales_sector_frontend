@@ -129,7 +129,6 @@ class _PricingLineGridState extends State<PricingLineGrid> {
                             ),
                           ),
                           label: isArabic ? 'الكمية' : 'Quantity',
-                          decimalPlaces: 2,
                           onChanged: (_) => widget.onUpdate(
                             PricingLine(
                               id: line.id,
@@ -150,7 +149,6 @@ class _PricingLineGridState extends State<PricingLineGrid> {
                           ),
                           label: isArabic ? 'سعر الوحدة' : 'Unit price',
                           currency: 'YER',
-                          decimalPlaces: 2,
                           onChanged: (_) => widget.onUpdate(
                             PricingLine(
                               id: line.id,
@@ -171,7 +169,6 @@ class _PricingLineGridState extends State<PricingLineGrid> {
                           ),
                           label: isArabic ? 'الخصم' : 'Discount',
                           currency: 'YER',
-                          decimalPlaces: 2,
                           onChanged: (_) => widget.onUpdate(
                             PricingLine(
                               id: line.id,

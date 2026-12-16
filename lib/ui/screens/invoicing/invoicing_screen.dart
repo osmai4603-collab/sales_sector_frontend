@@ -225,7 +225,7 @@ class InvoicingScreen extends StatefulWidget {
   const InvoicingScreen({
     super.key,
     this.invoices,
-    this.currentUserId = 'user-01',
+    this.currentUserId = '',
     this.onApproveAndPost,
     this.onNoteIssued,
     this.onNewDraft,
@@ -246,8 +246,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
   int _selectedIndex = 0;
   bool _isPosting = false;
 
-  bool get _isArabic =>
-      Localizations.localeOf(context).languageCode == 'ar';
+  bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
 
   SalesInvoice get _invoice => _invoices[_selectedIndex];
 
@@ -326,8 +325,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
   Future<void> _issueNote(AdjustmentNoteType type) async {
     final invoice = _invoice;
     final isCredit = type == AdjustmentNoteType.creditNote;
-    final maximum =
-        isCredit ? invoice.remainingCreditAmount : double.infinity;
+    final maximum = isCredit ? invoice.remainingCreditAmount : double.infinity;
     var amountText = isCredit ? '1200' : '850';
     final formKey = GlobalKey<FormState>();
     final amount = await showDialog<double>(
@@ -341,7 +339,9 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
         content: Form(
           key: formKey,
           child: TextFormField(
-            key: ValueKey(isCredit ? 'credit-note-amount' : 'debit-note-amount'),
+            key: ValueKey(
+              isCredit ? 'credit-note-amount' : 'debit-note-amount',
+            ),
             initialValue: amountText,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (value) => amountText = value,
@@ -473,8 +473,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
                     onApprove: _approveAndPost,
                     onCreditNote: () =>
                         _issueNote(AdjustmentNoteType.creditNote),
-                    onDebitNote: () =>
-                        _issueNote(AdjustmentNoteType.debitNote),
+                    onDebitNote: () => _issueNote(AdjustmentNoteType.debitNote),
                   ),
                 ],
                 SizedBox(height: tokens.spacing.medium),
@@ -504,7 +503,9 @@ class _PageHeading extends StatelessWidget {
       runSpacing: tokens.spacing.small,
       children: [
         Text(
-          isArabic ? 'الفواتير وإشعارات التسوية' : 'Invoices & Adjustment Notes',
+          isArabic
+              ? 'الفواتير وإشعارات التسوية'
+              : 'Invoices & Adjustment Notes',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         FilledButton.icon(
@@ -552,7 +553,9 @@ class _InvoiceList extends StatelessWidget {
                     padding: EdgeInsets.all(tokens.spacing.smallMedium),
                     child: Row(
                       children: [
-                        Expanded(child: Text(isArabic ? 'الفاتورة' : 'Invoice')),
+                        Expanded(
+                          child: Text(isArabic ? 'الفاتورة' : 'Invoice'),
+                        ),
                         Expanded(child: Text(isArabic ? 'العميل' : 'Customer')),
                         Expanded(
                           child: Text(
@@ -589,7 +592,9 @@ class _InvoiceList extends StatelessWidget {
                               ),
                             ),
                             Expanded(
-                              child: Text(invoices[index].customerName(isArabic)),
+                              child: Text(
+                                invoices[index].customerName(isArabic),
+                              ),
                             ),
                             Expanded(
                               child: _commercialBadge(
@@ -698,8 +703,7 @@ Widget _commercialBadge(InvoiceCommercialStatus status, bool isArabic) {
 
 Widget _accountingBadge(InvoiceAccountingStatus status, bool isArabic) {
   final label = switch (status) {
-    InvoiceAccountingStatus.pending =>
-      isArabic ? 'قيد الانتظار' : 'PENDING',
+    InvoiceAccountingStatus.pending => isArabic ? 'قيد الانتظار' : 'PENDING',
     InvoiceAccountingStatus.posted => isArabic ? 'مُرحّل' : 'POSTED',
     InvoiceAccountingStatus.reconciliationRequired =>
       isArabic ? 'تتطلب المطابقة' : 'RECONCILIATION_REQUIRED',
@@ -748,7 +752,9 @@ class _InvoiceDetails extends StatelessWidget {
                     ),
                   ),
                 if (invoice.lines.isEmpty)
-                  Text(isArabic ? 'لا توجد بنود بعد.' : 'No invoice lines yet.'),
+                  Text(
+                    isArabic ? 'لا توجد بنود بعد.' : 'No invoice lines yet.',
+                  ),
                 const Divider(),
                 _MetricRow(
                   label: isArabic ? 'المجموع الفرعي' : 'Subtotal',
@@ -779,13 +785,17 @@ class _InvoiceDetails extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  isArabic ? 'الإشعارات الدائنة والمدينة' : 'Credit & Debit Notes',
+                  isArabic
+                      ? 'الإشعارات الدائنة والمدينة'
+                      : 'Credit & Debit Notes',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 if (invoice.notes.isEmpty)
                   Padding(
                     padding: EdgeInsets.only(top: tokens.spacing.small),
-                    child: Text(isArabic ? 'لا توجد إشعارات.' : 'No adjustment notes.'),
+                    child: Text(
+                      isArabic ? 'لا توجد إشعارات.' : 'No adjustment notes.',
+                    ),
                   ),
                 for (final note in invoice.notes)
                   ListTile(
@@ -889,7 +899,9 @@ class _InvoiceActions extends StatelessWidget {
             SizedBox(height: tokens.spacing.small),
             SalesActionButton(
               key: const ValueKey('invoicing-approve-post'),
-              label: isArabic ? 'اعتماد وترحيل تجاري' : 'Approve & Post Invoice',
+              label: isArabic
+                  ? 'اعتماد وترحيل تجاري'
+                  : 'Approve & Post Invoice',
               icon: Icons.verified_outlined,
               loading: isPosting,
               onPressed: canApprove ? onApprove : null,
@@ -902,7 +914,10 @@ class _InvoiceActions extends StatelessWidget {
             ),
             if (isCreator) ...[
               SizedBox(height: tokens.spacing.small),
-              Text(sodExplanation, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                sodExplanation,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
             SizedBox(height: tokens.spacing.small),
             SalesActionButton(

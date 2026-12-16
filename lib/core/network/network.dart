@@ -5,6 +5,7 @@ import 'interceptors/auth_interceptor.dart';
 import 'interceptors/retry_interceptor.dart';
 import 'network_config.dart';
 import 'session_controller.dart';
+import 'token_storage_provider.dart';
 
 enum ContentType {
   applicationJson('application/json');
@@ -25,11 +26,15 @@ final class SalesNetworkApi implements NetworkAPI {
   late final NetworkConfig _config;
   final TokenProvider _authDelegate;
   final SessionController? _sessionController;
+  final void Function(ApiError error)? onError;
+  final Future<bool> Function()? refreshHandler;
 
   SalesNetworkApi(
     this._config, {
     required this._authDelegate,
     this._sessionController,
+    this.onError,
+    this.refreshHandler,
     List<Interceptor>? customInterceptors,
   }) {
     _dio = Dio(
@@ -48,6 +53,8 @@ final class SalesNetworkApi implements NetworkAPI {
     _dio.interceptors.add(
       AuthInterceptor(
         _authDelegate,
+        _dio,
+        () async => await refreshHandler?.call() ?? false,
         unauthenticatedPaths: _config.unauthenticatedPaths,
       ),
     );
@@ -62,15 +69,13 @@ final class SalesNetworkApi implements NetworkAPI {
     if (kDebugMode) {
       _dio.interceptors.add(
         LogInterceptor(
-          responseBody: true,
-          // requestBody: false,
-          // responseBody: false,
-          // error: true,
-          // request: false,
-          // requestHeader: false,
-          // responseHeader: false,
-          // requestUrl: true,
-          // responseUrl: true,
+          request: false,
+          requestHeader: false,
+          requestBody: false,
+          responseHeader: false,
+          responseBody: false,
+          error: false,
+          logPrint: (_) {},
         ),
       );
     }
@@ -92,9 +97,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return const ApiSuccess(null);
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -128,9 +133,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(_responseMap(response.data));
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -148,9 +153,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(Uint8List.fromList(response.data ?? const <int>[]));
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -169,9 +174,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(fromJson(_responseMap(response.data)));
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -189,9 +194,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(response.data ?? '');
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -226,9 +231,9 @@ final class SalesNetworkApi implements NetworkAPI {
             .toList(growable: false),
       );
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -249,9 +254,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(fromJson(_responseMap(response.data)));
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -274,9 +279,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(fromJson(_responseMap(response.data)));
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -297,9 +302,9 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(fromJson(_responseMap(response.data)));
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
@@ -318,17 +323,61 @@ final class SalesNetworkApi implements NetworkAPI {
       );
       return ApiSuccess(fromJson(response.data));
     } on DioException catch (e) {
-      return ApiFailure(mapDioError(e));
+      return ApiFailure(_mapAndPublish(e));
     } catch (e) {
-      return ApiFailure(UnknownError(e));
+      return ApiFailure(_publishUnknown(e));
     }
   }
 
+  ApiError _mapAndPublish(DioException exception) {
+    final error = mapDioError(exception);
+    if (error is NetworkError ||
+        error is TimeoutError ||
+        error is UncertainResultError ||
+        error is AuthError ||
+        error is PermissionError ||
+        error is ServerError ||
+        error is UnknownError) {
+      onError?.call(error);
+    }
+    return error;
+  }
+
+  ApiError _publishUnknown(Object exception) {
+    final error = UnknownError(exception);
+    onError?.call(error);
+    return error;
+  }
+
   ApiError mapDioError(DioException error) {
+    if (error.requestOptions.extra['uncertain_result'] == true) {
+      final payload = _responsePayload(error.response);
+      final details = Map<String, dynamic>.from(_details(payload))
+        ..['uncertain_result'] = true
+        ..['method'] = error.requestOptions.method.toUpperCase()
+        ..['requires_verification'] = true;
+      final message =
+          error.requestOptions.extra['uncertain_result_message'] as String? ??
+          'The write result is uncertain. Verify the operation before retrying.';
+
+      return UncertainResultError(
+        message: message,
+        code: 'uncertain_result',
+        statusCode: error.response?.statusCode,
+        correlationId: _correlationId(error.response),
+        details: details,
+      );
+    }
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.sendTimeout ||
         error.type == DioExceptionType.receiveTimeout) {
-      return const TimeoutError();
+      final payload = _responsePayload(error.response);
+      return TimeoutError(
+        message: _message(payload, 'Request timed out'),
+        code: _code(payload) ?? 'request_timeout',
+        correlationId: _correlationId(error.response),
+        details: _details(payload),
+      );
     }
     if (error.type == DioExceptionType.connectionError ||
         error.type == DioExceptionType.unknown) {
@@ -336,8 +385,14 @@ final class SalesNetworkApi implements NetworkAPI {
     }
     if (error.response != null) {
       final statusCode = error.response!.statusCode ?? 500;
+      final response = error.response!;
+      final payload = _responsePayload(response);
+      final code = _code(payload);
+      final correlationId = _correlationId(response);
+      final details = _details(payload);
+      final message = _message(payload, _statusMessage(statusCode));
       if (statusCode == 401) {
-        return const AuthError();
+        return AuthError(message, code, correlationId, details);
       }
       if (statusCode == 302) {
         return const ValidationError(
@@ -345,29 +400,120 @@ final class SalesNetworkApi implements NetworkAPI {
         );
       }
       if (statusCode == 403) {
-        return const PermissionError(
-          'You do not have permission to perform this action',
+        return PermissionError(
+          message,
+          code: code ?? 'forbidden',
+          correlationId: correlationId,
+          details: details,
         );
       }
       if (statusCode == 404) {
-        return const ResourceError('Resource not found');
+        return ResourceError(
+          message,
+          code: code ?? 'not_found',
+          correlationId: correlationId,
+          details: details,
+        );
       }
       if (statusCode == 501) {
-        return const FeatureError('Feature is disabled');
+        return FeatureError(
+          message,
+          code: code ?? 'feature_disabled',
+          correlationId: correlationId,
+          details: details,
+        );
       }
       if (statusCode == 400) {
-        final message =
-            error.response?.data?['message']?.toString() ?? 'Bad Request';
         return ValidationError(
-          'Invalid or missing parameters in URL or request body\n$message',
+          message,
+          code: code ?? 'bad_request',
+          correlationId: correlationId,
+          statusCode: statusCode,
+          details: details,
+        );
+      }
+      if (statusCode == 409) {
+        return ConflictError(
+          message,
+          code: code ?? 'conflict',
+          correlationId: correlationId,
+          details: details,
+        );
+      }
+      if (statusCode == 422) {
+        return DomainRuleError(
+          message,
+          code: code ?? 'unprocessable_entity',
+          correlationId: correlationId,
+          details: details,
         );
       }
       return ServerError(
-        code: statusCode,
-        message: error.response?.statusMessage ?? 'Server Error',
+        statusCode: statusCode,
+        code:
+            code ??
+            (statusCode == 503
+                ? 'service_unavailable'
+                : statusCode == 504
+                ? 'gateway_timeout'
+                : 'internal_error'),
+        message: message,
+        correlationId: correlationId,
+        details: details,
       );
     }
     return UnknownError(error);
+  }
+
+  static Map<String, dynamic> _responsePayload(Response? response) {
+    final data = response?.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return const <String, dynamic>{};
+  }
+
+  static String? _code(Map<String, dynamic> payload) {
+    final value = payload['code'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
+  static String _message(Map<String, dynamic> payload, String fallback) {
+    final value = payload['message'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : fallback;
+  }
+
+  static Map<String, dynamic> _details(Map<String, dynamic> payload) {
+    final value = payload['details'];
+    if (value is Map) return Map<String, dynamic>.from(value);
+    return const <String, dynamic>{};
+  }
+
+  static String? _correlationId(Response? response) {
+    final payload = _responsePayload(response);
+    final bodyValue = payload['correlation_id'];
+    if (bodyValue is String && bodyValue.trim().isNotEmpty) {
+      return bodyValue.trim();
+    }
+    final headerValue = response?.headers.value('x-correlation-id');
+    return headerValue != null && headerValue.trim().isNotEmpty
+        ? headerValue.trim()
+        : null;
+  }
+
+  static String _statusMessage(int statusCode) {
+    return switch (statusCode) {
+      400 => 'Bad Request',
+      401 => 'Authentication required',
+      403 => 'You do not have permission',
+      404 => 'Resource not found',
+      408 => 'Request timed out',
+      409 => 'The request conflicts with the current state',
+      422 => 'The request violates a domain rule',
+      500 => 'Internal server error',
+      501 => 'Feature is disabled',
+      503 => 'Service unavailable',
+      504 => 'Gateway timed out',
+      _ => 'Request failed',
+    };
   }
 
   static Map<String, dynamic> _responseMap(dynamic data) {
@@ -381,7 +527,16 @@ final class SalesNetworkApi implements NetworkAPI {
   @override
   Future<void> onLogin(UserAuth token) async {
     if (token.accessToken.isNotEmpty) {
-      await _authDelegate.saveToken(token.accessToken);
+      if (_authDelegate is TokenStorageProvider) {
+        await _authDelegate.saveAuthTokens(
+          accessToken: token.accessToken,
+          refreshToken: token.refreshToken,
+          idToken: token.idToken,
+          expiresAt: DateTime.now().add(Duration(seconds: token.expiresIn)),
+        );
+      } else {
+        await _authDelegate.saveToken(token.accessToken);
+      }
       _sessionController?.emit(SessionEvent.restored);
     }
   }
@@ -397,8 +552,22 @@ final class SalesNetworkApi implements NetworkAPI {
 
   @override
   Future<void> onRefreshToken(UserAuth token) async {
-    if (token.accessToken.isNotEmpty && token.refreshToken.isNotEmpty) {
-      await _authDelegate.saveToken(token.accessToken);
+    if (token.accessToken.isNotEmpty) {
+      if (_authDelegate is TokenStorageProvider) {
+        final provider = _authDelegate;
+        final existingRefresh = await provider.getRefreshToken();
+        final existingId = await provider.getIdToken();
+        await provider.saveAuthTokens(
+          accessToken: token.accessToken,
+          refreshToken: token.refreshToken.isNotEmpty
+              ? token.refreshToken
+              : existingRefresh ?? '',
+          idToken: token.idToken.isNotEmpty ? token.idToken : existingId ?? '',
+          expiresAt: DateTime.now().add(Duration(seconds: token.expiresIn)),
+        );
+      } else {
+        await _authDelegate.saveToken(token.accessToken);
+      }
     }
   }
 }

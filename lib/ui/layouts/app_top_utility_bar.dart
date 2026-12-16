@@ -8,8 +8,8 @@ class AppTopUtilityBar extends StatelessWidget {
     super.key,
     required this.uiState,
     required this.onMenuPressed,
-    this.tenantId = 'tenant-01',
-    this.companyId = 'comp-ye-01',
+    this.tenantId = '',
+    this.companyId = '',
   });
 
   final AppUiStateController uiState;

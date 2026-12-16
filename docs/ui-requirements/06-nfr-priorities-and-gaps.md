@@ -33,8 +33,8 @@
 
 | ID | Type | Affected IDs | Description | Evidence/conflict | Impact | Severity | Blocks delivery? | Owner | Needed decision/action | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `GAP-001` | Backend Capability | `WF-001`, `WF-005`..`WF-009`, `SCR-002`, `SCR-005`..`SCR-009`, `SCR-011` | غياب مسارات `GET` للقوائم والتفاصيل لكل من العملاء، عروض الأسعار، الأوامر، التسليمات، الفواتير، المدفوعات، والمرتجعات (رغم وجود دوال مثل `GetOrderSnapshot` في الخدمات). | `routes.go` (`EVD-002`) | لا يمكن بناء شاشات القوائم أو البحث أو استعراض السجلات بدون حفظ UUID يدوياً | **Critical** | **Yes** (يحظر بناء رحلة O2C كاملة) | Backend | إضافة مسارات `GET` للقوائم والتفاصيل مع Pagination | Open |
-| `GAP-002` | Backend Capability | `OPR-007`, `CTR-004`, `SCR-003` | إنشاء منتج يتطلب `BaseUOMID` موجود في جدول `units_of_measure`، ولا يوجد endpoint لجلب وحدات القياس. | `catalog_service.go:45`, `routes.go` | المستخدم لا يستطيع اختيار وحدة قياس عند إنشاء منتج | **High** | **Yes** (لإنشاء منتج) | Backend | إضافة `GET /api/v1/uoms` أو تضمينها في الكتالوج | Open |
+| `GAP-001` | Backend Capability | `WF-001`, `WF-005`..`WF-009`, `SCR-002`, `SCR-005`..`SCR-009`, `SCR-011` | توفر مسارات `GET` للقوائم والتفاصيل للعملاء والعروض والأوامر والتسليمات والفواتير والمدفوعات والمرتجعات في لقطة `31e4abd`. | `openapi.yaml:212-524`; `openapi.yaml:568-667`; `SalesClient` | لم تعد الفجوة تمنع بناء شاشات القوائم؛ تبقى تصحيحات العقود غير المرتبطة بالقدرة مفتوحة | **Closed** | **No** | Backend/Docs | توثيق المطابقة مع `SalesClient` | Closed |
+| `GAP-002` | Backend Capability | `OPR-007`, `CTR-004`, `SCR-003` | كُشف `GET /api/v1/uoms` في لقطة `31e4abd` ويمكن لـ `CatalogApi.listUoms` استهلاكه. | `openapi.yaml:265-287`; `CatalogApi.listUoms` | لم يعد إنشاء المنتج مفقداً لقائمة UOM | **Closed** | **No** | Backend/Docs | الإبقاء على العرض المتاح في واجهة الإنشاء | Closed |
 | `GAP-003` | Contract | `OPR-009`, `CTR-006`, `SCR-003` | `GET /api/v1/products` يرجع كل المنتجات القابلة للبيع دفعة واحدة بدون Pagination أو Filter. | `routes.go:155`, `catalog_service.go:94` | خطر تدهور الأداء مع نمو الكتالوج | **Medium** | No (Conditional) | Backend | إضافة `page`/`page_size` أو `cursor`/`limit` | Open |
 | `GAP-004` | Contract | `OPR-004`..`OPR-012`, `CTR-001`..`CTR-009` | غياب `json` struct tags في `customers`, `catalog`, `pricing`, `quotations` يجعل JSON بـ `PascalCase` بينما بقية الوحدات `snake_case`. | `customer.go`, `catalog.go`, `pricing.go`, `quotation.go` | إرباك Frontend وارتفاع احتمالية أخطاء الربط | **Medium** | No (Conditional) | Backend | توحيد `json` tags إلى `snake_case` أو تثبيتها في OpenAPI | Open |
 | `GAP-005` | Contract / Safety | `OPR-004`, `OPR-011`, `OPR-013`, `OPR-017`, `OPR-018`, `OPR-025`, `OPR-026` | `openapi.yaml` يفرض ترويسة `Idempotency-Key` في الطلبات، لكن `routes.go` لا يقرأها أو ينفذها على طبقة HTTP (باستثناء `idempotency_key` داخل جسم `payments`). | `openapi.yaml:32`, `routes.go` | خطر تكرار إنشاء أوامر/فواتير/عملاء عند إعادة المحاولة | **Critical** | **Yes** (للإطلاق الآمن للعمليات المالية) | Backend | تنفيذ middleware/handler لـ `Idempotency-Key` | Open |
@@ -70,8 +70,8 @@
 | Release ID | Release Name | Scope & Rationale |
 | --- | --- | --- |
 | `REL-001` | Release 1 — Read-Only Operations, Catalog & Pricing | يضم المتطلبات الجاهزة فعلياً (`Ready`): الحShell الأمني، استعراض الكتالوج، حاسبة التسعير، والتقارير التشغيلية الثلاثة. |
-| `REL-002` | Release 2 — Core Sales Execution (Customers, Quotes, Orders, Fulfillment, Invoicing) | مشروط بإغلاق `GAP-001`, `GAP-002`, `GAP-005`, `GAP-007`, `GAP-010`. |
-| `REL-003` | Release 3 — Payments, Refunds & Sales Returns | مشروط بإغلاق `GAP-008`, `GAP-009`, `GAP-015` بالإضافة إلى `GAP-001`. |
+| `REL-002` | Release 2 — Core Sales Execution (Customers, Quotes, Orders, Fulfillment, Invoicing) | مشروط بإغلاق `GAP-005`, `GAP-007`, `GAP-010`؛ أُغلقت مسارات `GET` وUOM عبر `GAP-001` و`GAP-002`. |
+| `REL-003` | Release 3 — Payments, Refunds & Sales Returns | مشروط بإغلاق `GAP-008`, `GAP-009`, `GAP-015`؛ مسارات القوائم والتفاصيل متوفرة عبر الإغلاق السابق لـ`GAP-001`. |
 | `REL-004` | Unassigned / Future — Credit View, Audit Log UI, Admin Ops UI | يتطلب قراراً وتطوير مسارات جديدة (`GAP-011`..`GAP-014`). |
 
 *(تفصيل الأولويات لكل متطلب ذري `UIR-001`..`UIR-032` موثق في السجل المركزي الموحد في [07-registers-and-validation.md](07-registers-and-validation.md).)*

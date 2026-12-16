@@ -3,22 +3,18 @@ import 'package:sales_api/sales_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../repositories/repositories.dart';
+import '../auth/auth_service.dart';
+import '../config/app_config.dart';
 import '../network/network.dart';
 import '../network/network_config.dart';
 import '../network/session_controller.dart';
 import '../network/token_storage_provider.dart';
 import '../themes/sales_core_theme.dart';
 import '../themes/sales_theme.dart';
+import '../../ui/widgets/global_error_controller.dart';
 
 /// Global service locator used across the application.
 final GetIt sl = GetIt.instance;
-
-/// Default backend address. Override it at build/run time with:
-/// `--dart-define=API_BASE_URL=https://sales.example.com`
-const String _defaultBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://127.0.0.1:8080',
-);
 
 /// Boots the core application services (storage, session, network and theme).
 ///
@@ -31,8 +27,15 @@ Future<void> configureDependencies({
   SharedPreferences? preferences,
   SessionController? sessionController,
   TokenProvider? tokenProvider,
+  AppConfig? appConfig,
+  GlobalErrorController? globalErrorController,
 }) async {
   final getIt = locator ?? sl;
+  final resolvedAppConfig =
+      appConfig ?? AppConfig.fromEnvironment(allowTestDefault: true);
+  final resolvedBaseUrl = baseUrl == null
+      ? resolvedAppConfig.apiBaseUrl
+      : resolvedAppConfig.copyWith(apiBaseUrl: baseUrl).apiBaseUrl;
 
   final resolvedPreferences =
       preferences ?? await SharedPreferences.getInstance();
@@ -53,6 +56,12 @@ Future<void> configureDependencies({
     );
   }
 
+  if (!getIt.isRegistered<GlobalErrorController>()) {
+    getIt.registerSingleton<GlobalErrorController>(
+      globalErrorController ?? GlobalErrorController(),
+    );
+  }
+
   if (!getIt.isRegistered<TokenProvider>()) {
     final resolvedTokenProvider =
         tokenProvider ??
@@ -69,10 +78,13 @@ Future<void> configureDependencies({
       getIt.registerSingleton<TokenStorageProvider>(provider);
     }
   }
+  if (getIt.isRegistered<TokenStorageProvider>()) {
+    await getIt<TokenStorageProvider>().migrateLegacyStorage();
+  }
 
   if (!getIt.isRegistered<NetworkConfig>()) {
     getIt.registerLazySingleton<NetworkConfig>(
-      () => NetworkConfig(baseUrl: baseUrl ?? _defaultBaseUrl),
+      () => NetworkConfig(baseUrl: resolvedBaseUrl),
     );
   }
 
@@ -82,6 +94,20 @@ Future<void> configureDependencies({
         getIt<NetworkConfig>(),
         authDelegate: getIt<TokenProvider>(),
         sessionController: getIt<SessionController>(),
+        onError: (error) {
+          getIt<GlobalErrorController>().show(
+            GlobalErrorData(
+              status: error.statusCode ?? 0,
+              code: error.code?.toString(),
+              message: error.message,
+              correlationId: error.correlationId,
+            ),
+          );
+        },
+        refreshHandler: () async {
+          if (!getIt.isRegistered<AuthService>()) return false;
+          return getIt<AuthService>().refreshToken();
+        },
       ),
     );
   }
@@ -93,6 +119,13 @@ Future<void> configureDependencies({
   }
 
   _registerRepositories(getIt);
+  if (!getIt.isRegistered<AuthService>() &&
+      getIt.isRegistered<TokenStorageProvider>() &&
+      getIt.isRegistered<AuthRepository>()) {
+    getIt.registerLazySingleton<AuthService>(
+      () => AuthService(getIt<AuthRepository>(), getIt<TokenStorageProvider>()),
+    );
+  }
 }
 
 void _registerRepositories(GetIt getIt) {

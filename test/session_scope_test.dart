@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sales_sector_frontend/app/sales_app.dart';
 import 'package:sales_sector_frontend/core/di/injection.dart';
 import 'package:sales_sector_frontend/core/network/session_controller.dart';
+import 'package:sales_sector_frontend/core/themes/sales_theme.dart';
+import 'package:sales_sector_frontend/ui/routes/app_router.dart';
+import 'package:sales_sector_frontend/ui/routes/app_routes.dart';
+import 'package:sales_sector_frontend/ui/state/app_ui_state_controller.dart';
+import 'package:sales_sector_frontend/ui/layouts/session_scope_guard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -32,5 +36,106 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('انتهت الجلسة'), findsNothing);
     await tester.binding.setSurfaceSize(null);
+  });
+
+  test('SessionScope has no fixed identity values', () {
+    const scope = SessionScope();
+
+    expect(scope.tenantId, isEmpty);
+    expect(scope.companyId, isEmpty);
+    expect(scope.userId, isEmpty);
+    expect(scope.roles, isEmpty);
+    expect(scope.permissions, isEmpty);
+    expect(scope.isAuthenticated, isFalse);
+  });
+
+  testWidgets('reauthentication failure does not restore the session', (
+    tester,
+  ) async {
+    final controller = SessionController();
+    controller.emit(SessionEvent.expired);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: sl<SalesTheme>().light,
+        home: SessionScopeGuard(
+          controller: controller,
+          onReauthenticate: () async => false,
+          child: const SizedBox(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Re-authenticate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Session expired'), findsOneWidget);
+    expect(controller.isExpired, isTrue);
+    controller.dispose();
+  });
+
+  testWidgets('unauthenticated router access fails closed', (tester) async {
+    final preferences = sl<SharedPreferences>();
+    final uiState = AppUiStateController(preferences: preferences);
+    final controller = SessionController();
+    final appRouter = AppRouter(
+      uiState: uiState,
+      sessionController: controller,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: sl<SalesTheme>().light,
+        routerConfig: appRouter.router,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Authentication required'), findsOneWidget);
+    expect(
+      appRouter.router.routeInformationProvider.value.uri.path,
+      '/unauthenticated',
+    );
+
+    appRouter.dispose();
+    uiState.dispose();
+    controller.dispose();
+  });
+
+  testWidgets('router redirects missing permission to reports', (tester) async {
+    final preferences = sl<SharedPreferences>();
+    final uiState = AppUiStateController(preferences: preferences);
+    final controller = SessionController();
+    controller.updateScope(
+      const SessionScope(
+        userId: 'real-user',
+        roles: {'sales.read'},
+        authenticated: true,
+      ),
+    );
+    final appRouter = AppRouter(
+      uiState: uiState,
+      sessionController: controller,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: sl<SalesTheme>().light,
+        routerConfig: appRouter.router,
+      ),
+    );
+    await tester.pumpAndSettle();
+    appRouter.router.go('/payments');
+    await tester.pumpAndSettle();
+
+    expect(
+      appRouter.router.routeInformationProvider.value.uri.path,
+      AppRoutes.reports,
+    );
+
+    appRouter.dispose();
+    uiState.dispose();
+    controller.dispose();
   });
 }

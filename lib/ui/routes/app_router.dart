@@ -1,10 +1,11 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter/material.dart';
+import 'dart:async';
 import '../../core/network/session_controller.dart';
 import '../layouts/app_shell.dart';
 import '../state/app_ui_state_controller.dart';
 import '../widgets/dirty_form_guard.dart';
 import '../widgets/global_error_controller.dart';
-import '../layouts/session_scope_guard.dart';
 import '../screens/reports/reports_screen.dart';
 import '../screens/catalog/product_catalog_screen.dart';
 import '../screens/pricing/pricing_simulator_screen.dart';
@@ -16,6 +17,20 @@ import '../screens/invoicing/invoicing_screen.dart';
 import '../screens/payments/payments_screen.dart';
 import '../screens/returns/sales_returns_screen.dart';
 import 'app_routes.dart';
+
+class _SessionRefreshListenable extends ChangeNotifier {
+  _SessionRefreshListenable(Stream<SessionEvent> stream) {
+    _subscription = stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<SessionEvent> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
 
 class AppRouter {
   AppRouter({
@@ -29,15 +44,60 @@ class AppRouter {
   final SessionController sessionController;
   final DirtyFormGuard dirtyFormGuard;
   final GlobalErrorController errorController;
+  late final _SessionRefreshListenable _sessionRefreshListenable =
+      _SessionRefreshListenable(sessionController.stream);
 
   late final GoRouter router = GoRouter(
     initialLocation: AppRoutes.reports,
+    refreshListenable: _sessionRefreshListenable,
     debugLogDiagnostics: false,
     redirect: (context, state) {
+      final scope = sessionController.scope;
+      if (sessionController.isExpired) {
+        if (state.uri.path == '/unauthenticated') {
+          return AppRoutes.reports;
+        }
+        return null;
+      }
+      if (!scope.isAuthenticated) {
+        if (state.uri.path == '/unauthenticated') return null;
+        return '/unauthenticated';
+      }
+
+      const routePermissions = <String, List<String>>{
+        AppRoutes.customers: ['sales.read', 'sales.modify'],
+        AppRoutes.customerDetail: ['sales.read', 'sales.modify'],
+        AppRoutes.products: ['sales.read', 'sales.modify'],
+        AppRoutes.productDetail: ['sales.read', 'sales.modify'],
+        AppRoutes.pricingSimulator: ['sales.read', 'pricing.read'],
+        AppRoutes.quotations: ['sales.create', 'sales.modify'],
+        AppRoutes.orders: ['sales.create', 'sales.approve', 'sales.modify'],
+        AppRoutes.deliveriesNew: ['sales.modify'],
+        AppRoutes.invoices: ['sales.create', 'sales.approve', 'sales.modify'],
+        AppRoutes.payments: ['sales.modify'],
+        AppRoutes.returns: ['sales.create', 'sales.approve', 'sales.modify'],
+        AppRoutes.reports: ['sales.read'],
+      };
+      var routePath = state.uri.path;
+      if (routePath.startsWith('${AppRoutes.customers}/')) {
+        routePath = AppRoutes.customerDetail;
+      } else if (routePath.startsWith('${AppRoutes.products}/')) {
+        routePath = AppRoutes.productDetail;
+      }
+      final required = routePermissions[routePath];
+      if (required != null && !scope.hasAnyPermission(required)) {
+        return AppRoutes.reports;
+      }
       if (state.uri.path == '/') return AppRoutes.reports;
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/unauthenticated',
+        builder: (context, state) => const Scaffold(
+          body: Center(child: Text('Authentication required')),
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) {
           return AppShell(
@@ -76,7 +136,9 @@ class AppRouter {
             path: AppRoutes.customers,
             name: AppRouteNames.customers,
             builder: (context, state) => CustomersScreen(
-              canCreate: const SessionScope().roles.contains('sales.modify'),
+              canCreate:
+                  sessionController.scope.roles.contains('sales.modify') ||
+                  sessionController.scope.permissions.contains('sales.modify'),
             ),
           ),
           GoRoute(
@@ -84,14 +146,18 @@ class AppRouter {
             name: AppRouteNames.customerDetail,
             builder: (context, state) => CustomersScreen(
               initialCustomerId: state.pathParameters['id'],
-              canCreate: const SessionScope().roles.contains('sales.modify'),
+              canCreate:
+                  sessionController.scope.roles.contains('sales.modify') ||
+                  sessionController.scope.permissions.contains('sales.modify'),
             ),
           ),
           GoRoute(
             path: AppRoutes.products,
             name: AppRouteNames.products,
             builder: (context, state) => ProductCatalogScreen(
-              canCreate: const SessionScope().roles.contains('sales.modify'),
+              canCreate:
+                  sessionController.scope.roles.contains('sales.modify') ||
+                  sessionController.scope.permissions.contains('sales.modify'),
             ),
           ),
           GoRoute(
@@ -99,7 +165,9 @@ class AppRouter {
             name: AppRouteNames.productDetail,
             builder: (context, state) => ProductCatalogScreen(
               initialProductId: state.pathParameters['id'],
-              canCreate: const SessionScope().roles.contains('sales.modify'),
+              canCreate:
+                  sessionController.scope.roles.contains('sales.modify') ||
+                  sessionController.scope.permissions.contains('sales.modify'),
             ),
           ),
           GoRoute(
@@ -119,7 +187,7 @@ class AppRouter {
             name: AppRouteNames.orders,
             builder: (context, state) => SalesOrdersScreen(
               initialOrderId: state.uri.queryParameters['order_id'],
-              currentUserId: const SessionScope().userId,
+              currentUserId: sessionController.scope.userId,
             ),
           ),
           GoRoute(
@@ -133,9 +201,8 @@ class AppRouter {
           GoRoute(
             path: AppRoutes.invoices,
             name: AppRouteNames.invoices,
-            builder: (context, state) => InvoicingScreen(
-              currentUserId: const SessionScope().userId,
-            ),
+            builder: (context, state) =>
+                InvoicingScreen(currentUserId: sessionController.scope.userId),
           ),
           GoRoute(
             path: AppRoutes.payments,
@@ -143,9 +210,9 @@ class AppRouter {
             onExit: (context, state) => dirtyFormGuard.confirmExit(context),
             builder: (context, state) => PaymentsScreen(
               dirtyFormGuard: dirtyFormGuard,
-              canModifySales: const SessionScope().roles.contains(
-                'sales.modify',
-              ),
+              canModifySales:
+                  sessionController.scope.roles.contains('sales.modify') ||
+                  sessionController.scope.permissions.contains('sales.modify'),
             ),
           ),
           GoRoute(
@@ -158,4 +225,9 @@ class AppRouter {
       ),
     ],
   );
+
+  void dispose() {
+    router.dispose();
+    _sessionRefreshListenable.dispose();
+  }
 }

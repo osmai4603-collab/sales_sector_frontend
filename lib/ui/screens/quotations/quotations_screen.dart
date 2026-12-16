@@ -788,7 +788,6 @@ class _QuotationLineEditor extends StatelessWidget {
               controller: line.unitPriceController,
               label: isArabic ? 'سعر الوحدة' : 'Unit price',
               currency: 'YER',
-              decimalPlaces: 3,
               isRequired: true,
               validator: (value) {
                 final price = double.tryParse(value ?? '');

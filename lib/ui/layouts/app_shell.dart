@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:sales_api/sales_api.dart';
 
+import '../../core/auth/auth_service.dart';
+import '../../core/di/injection.dart';
 import '../../core/network/session_controller.dart';
+import '../../core/network/token_storage_provider.dart';
 import '../../core/themes/design_tokens.dart';
 import '../state/app_ui_state_controller.dart';
 import '../widgets/global_error_banner.dart';
@@ -32,13 +36,24 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _sidebarCollapsed = false;
-  static const _scope = SessionScope();
+  SessionScope get _scope => widget.sessionController.scope;
 
   @override
   void initState() {
     super.initState();
     widget.uiState.addListener(_onUiStateChanged);
     widget.errorController?.addListener(_onUiStateChanged);
+    _restoreStoredScope();
+  }
+
+  Future<void> _restoreStoredScope() async {
+    if (sl.isRegistered<TokenProvider>()) {
+      final provider = sl<TokenProvider>();
+      if (provider is TokenStorageProvider) {
+        await provider.getStoredSessionScope();
+        if (mounted) setState(() {});
+      }
+    }
   }
 
   @override
@@ -67,6 +82,13 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     return SessionScopeGuard(
       controller: widget.sessionController,
+      onReauthenticate: () {
+        if (!sl.isRegistered<AuthService>() ||
+            widget.sessionController.isAuthenticated) {
+          return Future.value(false);
+        }
+        return sl<AuthService>().refreshToken();
+      },
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -102,6 +124,7 @@ class _AppShellState extends State<AppShell> {
                   : GlobalErrorAlertBanner(
                       status: controlledError.status,
                       message: controlledError.message,
+                      code: controlledError.code,
                       correlationId: controlledError.correlationId,
                     ));
 
