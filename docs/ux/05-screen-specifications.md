@@ -295,7 +295,7 @@
 ## 6. Post-`GAP-001` List, Filter, & Unblocked Dialog Specifications (`Ready` — Verified `P1`/`P3`)
 
 > [!NOTE]
-> Backend remediation (`P1`, `P3-01`..`P3-04`, and `P4-01`) is **verified complete** via [`docs/ard/ARD-P4-01.md`](../ard/ARD-P4-01.md) and [`docs/ard/ARD-P4-02.md`](../ard/ARD-P4-02.md). `GAP-001`, `GAP-002`, `GAP-005`, `GAP-008`, `GAP-009`, and `GAP-015` are **Closed**. Remaining unrelated gaps (`GAP-007`, `GAP-010`, `GAP-011`..`GAP-014`) remain tracked as conditions.
+> Backend remediation (`P1`, `P3-01`..`P3-04`, and `P4-01`) is **verified complete** via [`docs/archive/ard/ARD-P4-01.md`](../archive/ard/ARD-P4-01.md) (مؤرشف) و[`docs/archive/ard/ARD-P4-02.md`](../archive/ard/ARD-P4-02.md) (مؤرشف). `GAP-001`, `GAP-002`, `GAP-005`, `GAP-008`, `GAP-009`, and `GAP-015` are **Closed**. Remaining unrelated gaps (`GAP-007`, `GAP-010`, `GAP-011`..`GAP-014`) remain tracked as conditions.
 
 ### 6.1 Standard Pagination & Search Contract (`UX-CMP-003` — `P3-01`)
 

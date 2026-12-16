@@ -8,7 +8,6 @@
   - [`docs/ux/05-screen-specifications.md`](ux/05-screen-specifications.md) (`UX-SCR-001`..`011`, `UX-CMP-001`..`008`)
   - [`docs/ux/design.md`](ux/design.md) و[`lib/core/themes/design_tokens.dart`](../lib/core/themes/design_tokens.dart)
   - [`docs/ui-requirements/04-ia-and-screens.md`](ui-requirements/04-ia-and-screens.md)
-  - مهارات الحوكمة: [`.agent/skills/execution_plan_safety/README.md`](../.agent/skills/execution_plan_safety/README.md)
 - **تاريخ الإنشاء:** 2026-12-11
 - **آخر تحديث:** 2026-12-11
 - **حالة الخطة الرئيسية:** معتمدة بالكامل بطلب المستخدم في 2026-12-11 بعد إغلاق المراحل `P1`..`P5`.

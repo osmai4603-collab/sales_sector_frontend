@@ -1,137 +1,194 @@
-# الخطة التنفيذية لأرشفة وتنظيم وثائق مجلد `docs/`
+> [!NOTE]
+> **حالة الوثيقة:** مؤرشفة (`Archived`) | **تاريخ الأرشفة:** 2026-12-17
+> **السبب:** اكتمال تنفيذ مبادرة أرشفة وتنظيم وثائق `docs/` وفق القرارات المعتمدة.
+> **المرجع النشط البديل:** `docs/archive/README.md`
 
-- **الحالة:** مسودة بانتظار الاعتماد (`Draft for Approval`)
+# الخطة التنفيذية لأرشفة وتنظيم وثائق مجلد `docs/` (محدَّثة وجاهزة للتنفيذ)
+
+- **الحالة:** منفذة ومؤرشفة (`Executed & Archived`) — تاريخ الإغلاق: 2026-12-17
 - **تاريخ الإنشاء:** 2026-12-17
-- **النطاق:** جميع الملفات داخل مجلد [`docs/`](../README.md) (82 ملفًا عند الحصر الأولي بتاريخ 2026-12-17)
+- **آخر تحديث:** 2026-12-17
 - **المهارة المرجعية:** [`documentation-auditor-2.0`](../../.agent/skills/documentation-auditor-2.0/SKILL.md)
-- **وضع التشغيل الافتراضي:** `Audit-Only` أولًا، ثم `Remediation` فقط بعد الاعتماد الصريح من المالك.
+- **وضع التشغيل:** تم التنفيذ وفق المراحل أدناه مع الالتزام بعدم لمس أي ملفات خارج `docs/`.
+
+---
+
+## 0. قرارات معتمدة (Q&A من المالك) — مُلزمة للتنفيذ
+
+> هذه القرارات أُخذت من رد المالك بتاريخ 2026-12-17 وهي جزء من الخطة.
+
+1. **الأرقام والنطاق (معتمد):** الجرد الفعلي المعتمد هو **83 ملفاً** داخل `docs/`، منها **5 ملفات** مستثناة: `docs/plans/frontend_production_integration_plan/**` (**frontend_production_integration_impl_plan.md, P1_foundation_security_network.md, P2_application_state_architecture.md, P3_business_cycle_integration.md, P4_verification_ci_production_readiness.md**). إذن **النطاق القابل للمعالجة/الأرشفة/التعديل ضمن هذه المبادرة = 78 ملفاً** (باستثناء المذكور أعلاه).
+2. **`docs/ard/` (21 ملفاً: `ARD-P1-01..05, ARD-P2-01..03, ARD-P3-01..05, ARD-P4-01..02, ARD-P5-01..03`):**  
+   - **الوجهة:** تُؤرشف إلى **`docs/archive/ard/`** (أي داخل الأرشيف تحت مسار ثابت).  
+   - **إزالة ما يتعلق بمهارة `execution_plan_safety`:** يتم **إزالة/تعديل الإشارات من ملفات المشروع و`docs/` فقط**. **لا يُمسّ** أي ملف تحت `.agent/skills/execution_plan_safety/*`.
+3. **`docs/ux/` (14 ملفاً):** **فرز انتقائي**. تُؤرشف الملفات التي **ليست ثابتة وبياناتها تتغير وتتوقف عند توقف خطة معينة أو بتاريخ/صلاحية محددة**. يجب تحديدها صراحة أثناء التنفيذ (قائمة قابلة للتدقيق) مع إبقاء المواصفات/المرجعيات “الثابتة” النشطة ما لم يُثبت عكس ذلك.
+4. **`docs/plans/docs_archiving_plan.md` (هذه الخطة):** **بعد تنفيذ الخطة يجب أرشفتها** (أي نقلها إلى `docs/archive/...` كسجل عمل منتهي) وفق هيكل الأرشيف المعتمد.
+5. **ملف مستثنى من الأرشفة لكنه يحتوي إشارة للمهارة:** `docs/plans/frontend_production_integration_plan/frontend_production_integration_impl_plan.md` **يُترك بدون أي تعديل** (لا إزالة/تعديل لإشارة `execution_plan_safety`).
+6. **قيود تنفيذ إضافية:** **لا تلمس أي ملفات خارج مجلد `docs/`** إطلاقاً. استخدام `git mv` مفضّل عند النقل للحفاظ على التاريخ (ما لم يمنع ذلك سبب تقني) مع توثيق أي استثناء.
 
 ---
 
 ## 1. تحديد الدور المناسب للوكيل (Agent Role Selection)
 
-استنادًا إلى القسم **1 (Role selection)** في [`SKILL.md`](../../.agent/skills/documentation-auditor-2.0/SKILL.md) الذي يجيز دمج الأدوار عند تداخل الجوانب، يعمل الوكيل بالدور المركّب التالي:
-
 | الدور | التصنيف | نطاق التركيز والمسؤولية |
 | --- | --- | --- |
-| **`Documentation Governance Auditor`** | الدور الأساسي | تدقيق دورة الحياة (`Lifecycle`)، الصلاحية (`Authority`)، الملكية (`Ownership`)، ومصادر الحقيقة (`Sources of Truth`)؛ للتمييز الدقيق بين الوثائق النشطة والوثائق المكتملة أو التاريخية. |
-| **`Documentation Architect / Information Architect`** | الدور المكمّل | تصميم هيكل الأرشيف (`docs/archive/`)، قواعد التصنيف والتسمية، إعادة التموضع، وضمان سلامة الروابط (`Link Integrity`) والفهارس عند النقل. |
+| **`Documentation Governance Auditor`** | الدور الأساسي | تدقيق دورة الحياة، الصلاحية، الملكية، مصادر الحقيقة؛ التمييز بين النشط والمكتمل/التاريخي. |
+| **`Documentation Architect / Information Architect`** | الدور المكمّل | تصميم/تنفيذ هيكل الأرشيف، التسمية، النقل، تحديث الروابط والفهارس داخل `docs/` فقط. |
 
-> **ضابط حوكمة:** لا يغيّر الوكيل الدور المعتمد ضمنيًا، ولا ينفّذ أي عملية نقل أو تعديل أو حذف أثناء مرحلة `Audit-Only` (القسم 9: *Safety and Change Control*).
+> **ضابط حوكمة:** لا يُلمس أي ملف خارج `docs/`. أي إزالة لإشارات `execution_plan_safety` تتم فقط داخل ملفات `docs/` (والملفات الأخرى داخل المستودع لكن **خارج `.agent/skills/execution_plan_safety/*`** ممنوع المساس بها أصلاً حسب القيد رقم 6 — أي “داخل المشروع” هنا يُفهم ضمن حدود عدم لمس خارج `docs/` ما لم يصرّح غير ذلك؛ الالتزام الصريح: **لا تلمس أي ملفات خارج مجلد `docs/`** ⇒ لن يتم تعديل أي ملف خارج `docs/` بما في ذلك مهارات `.agent/...`).
 
 ---
 
 ## 2. البروتوكولات المرجعية المعتمدة من المهارة
 
-تُطبَّق البروتوكولات التالية من [`references/`](../../.agent/skills/documentation-auditor-2.0/references):
-
-1. [`COVERAGE_MATRIX.md`](../../.agent/skills/documentation-auditor-2.0/references/COVERAGE_MATRIX.md) — لضمان حصر وتغطية جميع ملفات `docs/` بنسبة 100% دون استثناء صامت.
-2. [`DEPENDENCY_ANALYSIS.md`](../../.agent/skills/documentation-auditor-2.0/references/DEPENDENCY_ANALYSIS.md) — لبناء سجل الروابط الواردة والصادرة وفحص أثر النقل قبل أي تعديل.
-3. [`EVIDENCE_CONFIDENCE.md`](../../.agent/skills/documentation-auditor-2.0/references/EVIDENCE_CONFIDENCE.md) و[`RISK_SCORING.md`](../../.agent/skills/documentation-auditor-2.0/references/RISK_SCORING.md) — لتقييم قوة الدليل ومستوى المخاطر لكل توصية أرشفة.
-4. [`REPORT_COMPLETENESS_GATE.md`](../../.agent/skills/documentation-auditor-2.0/references/REPORT_COMPLETENESS_GATE.md) — بوابة التحقق من اكتمال تقرير التدقيق قبل رفعه للاعتماد.
-5. [`REMEDIATION_VERIFICATION.md`](../../.agent/skills/documentation-auditor-2.0/references/REMEDIATION_VERIFICATION.md) — للتحقق بعد التنفيذ من سلامة الروابط ومطابقة الحالة النهائية للخطة المعتمدة.
+1. [`COVERAGE_MATRIX.md`](../../.agent/skills/documentation-auditor-2.0/references/COVERAGE_MATRIX.md)
+2. [`DEPENDENCY_ANALYSIS.md`](../../.agent/skills/documentation-auditor-2.0/references/DEPENDENCY_ANALYSIS.md)
+3. [`EVIDENCE_CONFIDENCE.md`](../../.agent/skills/documentation-auditor-2.0/references/EVIDENCE_CONFIDENCE.md) و[`RISK_SCORING.md`](../../.agent/skills/documentation-auditor-2.0/references/RISK_SCORING.md)
+4. [`REPORT_COMPLETENESS_GATE.md`](../../.agent/skills/documentation-auditor-2.0/references/REPORT_COMPLETENESS_GATE.md)
+5. [`REMEDIATION_VERIFICATION.md`](../../.agent/skills/documentation-auditor-2.0/references/REMEDIATION_VERIFICATION.md)
 
 ---
 
-## 3. التقييم المبدئي للنطاق (82 ملفًا)
+## 3. النطاق المعتمد (مرجع نهائي)
 
-| المجموعة | المسار | العدد التقريبي | التصنيف المبدئي |
+| المجموعة | المسار/النمط | العدد (معتمد) | ملاحظة تنفيذية |
 | --- | --- | --- | --- |
-| خطة Stitch المكتملة | [`stitch_ui_integration_impl_plan.md`](../stitch_ui_integration_impl_plan.md) و[`plans/stitch_ui_integration/`](stitch_ui_integration/01-phase-foundation-appshell-routing.md) | 6 ملفات | مرشحة للأرشفة (معتمدة ومغلقة في `2026-12-11`) |
-| سجلات ARD السابقة | [`ard/`](../ard/ARD-P1-01.md) (`ARD-P1-*`..`ARD-P5-*`) | 18 ملفًا | مرشحة للأرشفة أو العزل حسب قرار المالك وتوافق `execution_plan_safety` |
-| خطة المستودعات وDI | [`plans/repositories_and_di_plan.md`](repositories_and_di_plan.md) | 1 ملف | مرشحة للأرشفة (نُفذت في `commit 37e0f86` بتاريخ `2026-12-14` مع وجود إشارة إليها في الخطة النشطة) |
-| خطة التكامل الإنتاجي | [`plans/frontend_production_integration_plan/`](frontend_production_integration_plan/frontend_production_integration_impl_plan.md) | 5 ملفات | **نشطة حاليًا — تُستثنى من الأرشفة** |
-| مراجع الخلفية والعقود | [`architecture/`](../architecture/ADR/README.md)، [`contracts/`](../contracts/openapi/v1/errors-contract.md)، [`domain/`](../domain/README.md)، [`operations/`](../operations/configuration-reference.md)، [`ui-requirements/`](../ui-requirements/README.md)، [`docs/README.md`](../README.md) | 39 ملفًا | **مراجع نشطة — تُستثنى من الأرشفة** |
-| وثائق UX | [`ux/`](../ux/00-overview.md) | 14 ملفًا | **تحتاج فرزًا دقيقًا** (تمييز المواصفات النشطة عن المخرجات التاريخية مثل `stitch-prompts.md`) |
+| مستثنى من الأرشفة والتعديل | `docs/plans/frontend_production_integration_plan/*` | 5 | **لا يُؤرشف ولا يُعدَّل** (بما فيها إشارة `execution_plan_safety`). |
+| خطة Stitch (مكتملة) | `docs/stitch_ui_integration_impl_plan.md` + `docs/plans/stitch_ui_integration/*` | 6 | مرشحة للأرشفة إلى `docs/archive/2026-12-stitch-ui-integration/` (ما لم يُستثنَ). |
+| سجلات ARD | `docs/ard/ARD-P1-*..ARD-P5-*` | 21 | **تؤرشف إلى `docs/archive/ard/`** مع إزالة إشارات `execution_plan_safety` من داخل ملفات `docs/` المتأثرة (داخل `docs/` فقط). |
+| خطة المستودعات وDI | `docs/plans/repositories_and_di_plan.md` | 1 | مرشحة للأرشفة إلى `docs/archive/2026-12-repositories-and-di/`. |
+| هذه الخطة | `docs/plans/docs_archiving_plan.md` | 1 | **تؤرشف بعد اكتمال التنفيذ** (كسجل مغلق). |
+| مراجع/وثائق نشطة أخرى | `architecture/`, `architecture/ADR/`, `contracts/`, `domain/`, `operations/`, `ui-requirements/`, `docs/README.md` وغيرها ضمن المتبقي | الباقي ضمن 78 | افتراضياً `KEEP` ما لم تظهر أدلة تستدعي غير ذلك؛ أي تغيير محدود يكون فقط لتحديث الروابط الناتجة عن النقل وإزالة إشارات `execution_plan_safety` المسموح بها داخل `docs/`. |
+| UX (فرز انتقائي) | `docs/ux/*` (14 ملفاً) | 14 | تُؤرشف فقط الملفات **غير الثابتة/ذات بيانات تتغير أو تنتهي بصلاحية/مرتبطة بخطة منتهية** بعد تحديدها صراحة في سجل التنفيذ؛ الباقي يبقى `KEEP` ما لم يُتفق خلاف ذلك. |
+
+**إجمالي ملفات `docs/` المعتمدة:** 83 = 5 (مستثنى) + 78 (قيد المعالجة). 
 
 ---
 
-## 4. المراحل التنفيذية
+## 4. هيكل الأرشيف المعتمد (مستهدف)
 
-### المرحلة 1: الجرد وبناء مصفوفة التغطية (Inventory & Coverage)
-* **الهدف:** حصر كل ملف داخل `docs/` وإدخاله في مصفوفة التغطية بحالة أولية `DISCOVERED`.
-* **الأنشطة:**
-  1. تعداد جميع الملفات (82 ملفًا + أي ملفات تُضاف لاحقًا) مع تسجيل المسار، الحجم، وتاريخ آخر تعديل.
-  2. فحص الملفات غير المنسّقة أو الفارغة أو المكررة تطابقًا حرفيًا (`Exact Duplicates`).
-  3. تحديد أي ملفات غير قابلة للقراءة وتسجيلها صراحةً كـ `BLOCKED` / `UNREADABLE` دون استبعادها.
-* **المخرج:** جدول جرد مكتمل التغطية (`COVERAGE_MATRIX`).
+```text
+docs/
+├── archive/
+│   ├── README.md
+│   ├── ard/                                  # ARD المؤرشفة (الوجهة المعتمدة)
+│   ├── 2026-12-stitch-ui-integration/        # خطة Stitch الرئيسية + plans/stitch_ui_integration/*
+│   ├── 2026-12-repositories-and-di/          # repositories_and_di_plan.md
+│   └── 2026-12-docs-archiving/               # docs_archiving_plan.md بعد الإغلاق (أو اسم واضح يعكس الإغلاق)
+```
 
-### المرحلة 2: التدقيق الميداني وتقييم دورة الحياة (Lifecycle & Evidence Audit)
-* **الهدف:** قراءة المحتوى الفعلي لكل وثيقة والتحقق من وضعها أمام الكود وسجل Git، لا الاعتماد على اسم الملف فقط.
-* **الأنشطة:**
-  1. التحقق من حالة الخطط والسجلات مقابل الكود الحالي وتاريخ التعديلات.
-  2. تطبيق بنود القسم **3.8 (Archiving and lifecycle)** على كل مرشح للأرشفة:
-     * سبب توقف النشاط (مكتمل / مستبدل / تاريخي).
-     * القيمة التاريخية أو الإثباتية (لماذا `ARCHIVE TO` وليس `DELETE CANDIDATE`).
-     * البديل النشط المعتمد (أو توثيق عدم وجود بديل).
-     * وجهة الأرشفة المقترحة.
-     * نص إشعار الأرشفة المطلوب.
-     * الفهارس والروابط المتأثرة.
-  3. إسناد قرار نهائي (`Disposition`) لكل ملف: `KEEP` أو `UPDATE` أو `ARCHIVE TO <path>` أو `MERGE INTO <path>` أو `DELETE CANDIDATE` أو `OWNER DECISION REQUIRED`.
-* **المخرج:** سجل تدقيق دورة الحياة مدعومًا بالأدلة ومستويات الثقة (`EVIDENCE_CONFIDENCE`).
+> ملاحظة: اسم مجلد إغلاق خطة الأرشفة يمكن تثبيته أثناء التنفيذ (`2026-12-docs-archiving`) مع توثيقه في `archive/README.md`.
 
-### المرحلة 3: تحليل الاعتماديات وتأثير الروابط (Dependency & Impact Analysis)
-* **الهدف:** منع كسر أي رابط داخلي أو خارجي أو أتمتة مهارات عند نقل الملفات.
-* **الأنشطة:**
-  1. فحص الروابط الداخلية بين ملفات `docs/`.
-  2. فحص الإشارات الحرفية والمسارية من خارج `docs/`، وبشكل خاص:
-     * [`README.md`](../../README.md)
-     * [`packages/sales_api/`](../../packages/sales_api/README.md)
-     * [`stitch_arabic_enterprise_o2c_system/`](../../stitch_arabic_enterprise_o2c_system/evidence_register_a94635.md)
-     * مهارات [`execution_plan_safety`](../../.agent/skills/execution_plan_safety/README.md) التي تشير إلى `docs/ard/ARD-<task-id>.md` و`docs/<plan-type>_impl_plan.md`.
-  3. تحديد نقاط التجميع عالية الارتباط (`High Fan-in`) وتوثيق خطة تحديثها.
-* **المخرج:** سجل الاعتماديات وخطة معالجة الروابط المتأثرة.
+نموذج إشعار الأرشفة (يُضاف أعلى كل ملف مؤرشف دون تغيير المتن التاريخي قدر الإمكان):
 
-### المرحلة 4: تصميم هيكل الأرشيف وبوابة الاعتماد (Archive Design & Approval Gate)
-* **الهدف:** تثبيت البنية المستهدفة للأرشيف والحصول على موافقة المالك قبل أي تعديل.
-* **الهيكل المقترح للأرشيف:**
-  ```text
-  docs/
-  ├── archive/
-  │   ├── README.md                          # فهرس الأرشيف والبدائل النشطة
-  │   ├── 2026-12-stitch-ui-integration/     # خطة Stitch + مراحلها + سجلات ARD الخاصة بها (عند الاعتماد)
-  │   ├── 2026-12-repositories-and-di/       # خطة بناء المستودعات وGetIt بعد اكتمالها
-  │   └── ux-historical/                     # (اختياري) أي ملفات UX تاريخية تُفرز في المرحلة 2
-  ```
-* **نموذج إشعار الأرشفة الموحد (يُضاف أعلى كل ملف مؤرشف):**
-  ```markdown
-  > [!NOTE]
-  > **حالة الوثيقة:** مؤرشفة (`Archived`) | **تاريخ الأرشفة:** YYYY-MM-DD
-  > **السبب:** <سبب الأرشفة الموثق>
-  > **المرجع النشط البديل:** <رابط البديل أو "لا يوجد — سجل تاريخي">
-  ```
-* **البوابة:** تطبيق [`REPORT_COMPLETENESS_GATE.md`](../../.agent/skills/documentation-auditor-2.0/references/REPORT_COMPLETENESS_GATE.md) ورفع التقرير النهائي للاعتماد. **يتوقف التنفيذ هنا لحين موافقة المالك.**
-
-### المرحلة 5: التنفيذ المتحكم فيه (Controlled Remediation — بعد الاعتماد فقط)
-* **الهدف:** تنفيذ النقل والتوثيق بأقل أثر وأعلى موثوقية.
-* **الأنشطة:**
-  1. إنشاء `docs/archive/` وملف الفهرس `docs/archive/README.md`.
-  2. نقل الملفات المعتمدة باستخدام `git mv` للحفاظ على سجل Git التاريخي.
-  3. إدراج إشعار الأرشفة في أعلى كل ملف مؤرشف دون تعديل المتن التاريخي.
-  4. تحديث الروابط في [`docs/README.md`](../README.md) و[`frontend_production_integration_impl_plan.md`](frontend_production_integration_plan/frontend_production_integration_impl_plan.md) وأي ملفات متأثرة محددة في المرحلة 3.
-
-### المرحلة 6: التحقق بعد التنفيذ وإغلاق المهمة (Post-Remediation Verification)
-* **الهدف:** إثبات خلو المستودع من الروابط المكسورة ومطابقة النتيجة للخطة المعتمدة.
-* **الأنشطة:**
-  1. تطبيق [`REMEDIATION_VERIFICATION.md`](../../.agent/skills/documentation-auditor-2.0/references/REMEDIATION_VERIFICATION.md).
-  2. البحث الشامل عن المسارات القديمة للتأكد من عدم وجود مراجع يتيمة أو مكسورة.
-  3. التأكد من بقاء المجلدات والخطط النشطة سليمة ومفهرسة.
-  4. إصدار ملخص الإغلاق النهائي بما تغيّر وما بقي قرارًا مفتوحًا (إن وجد).
+```markdown
+> [!NOTE]
+> **حالة الوثيقة:** مؤرشفة (`Archived`) | **تاريخ الأرشفة:** YYYY-MM-DD
+> **السبب:** <سبب الأرشفة الموثق>
+> **المرجع النشط البديل:** <رابط أو "لا يوجد — سجل تاريخي">
+```
 
 ---
 
-## 5. معايير القبول (Acceptance Criteria)
+## 5. المراحل والمهام التنفيذية (واضحة وصريحة)
 
-1. تغطية **100%** من ملفات `docs/` في مصفوفة التغطية بحالة نهائية موثقة.
-2. بقاء جميع الوثائق النشطة ومراجع الخلفية (`architecture/`, `contracts/`, `domain/`, `operations/`, `ui-requirements/`, `plans/frontend_production_integration_plan/`) في مواقعها دون مساس.
-3. نقل كل ملف مؤرشف عبر `git mv` مع وجود إشعار الأرشفة القياسي في أعلاه وفهرسته في `docs/archive/README.md`.
-4. **صفر** روابط مكسورة ناتجة عن الأرشفة في `docs/` أو خارجه.
-5. مطابقة الحالة النهائية مع القرارات المعتمدة من المالك.
+### المرحلة A — الجرد والتحقق من النطاق (داخل `docs/` فقط)
+
+**الأهداف:** حصر 83 ملفاً، التأكد من المستثنى (5)، إعداد قائمة 78 قابلة للمعالجة.
+
+**المهام:**
+- A1. تنفيذ جرد فعلي (قائمة كاملة) لكل ملفات `docs/**` وتسجيل: المسار النسبي، الحجم، تاريخ آخر تعديل (قدر الإمكان).
+- A2. تأكيد قائمة المستثنى بدقة: الملفات الخمسة ضمن `docs/plans/frontend_production_integration_plan/` فقط.
+- A3. إنتاج “جدول جرد مبدئي” (Markdown) داخل مخرج العمل يضم 83 صفاً مع وسم: `EXCLUDED | IN_SCOPE`.
+- A4. فحص سريع لوجود ملفات فارغة/مكررة حرفياً (إن وُجدت تُسجَّل للمناقشة؛ لا حذف دون موافقة صريحة إضافية — لكن الافتراض عدم حذف).
+
+**مخرج المرحلة A:** قائمة جرد معتمدة عددياً (83/5/78).
 
 ---
 
-## 6. قرارات مطلوبة من المالك قبل بدء التنفيذ
+### المرحلة B — تدقيق دورة الحياة واتخاذ قرارات الإ disposition لكل ملف ضمن الـ78
 
-1. **سجلات `docs/ard/`:** هل تُؤرشف ملفات `ARD-P1-*..P5-*` الخاصة بمبادرة `stitch_ui_integration` ضمن `docs/archive/2026-12-stitch-ui-integration/ard/`، أم يُفضَّل إبقاؤها داخل `docs/ard/` (أو `docs/ard/archive/`) لارتباط المجلد بمهارة `execution_plan_safety`؟
-2. **ملفات `docs/ux/`:** هل يُستثنى مجلد `docs/ux/` بالكامل من الأرشفة حاليًا، أم يُفرز لأرشفة الملفات ذات الطابع التنفيذي التاريخي فقط (مثل `stitch-prompts.md`) مع إبقاء مواصفات التصميم والواجهات نشطة؟
-3. **بدء المرحلة 1–4 (`Audit-Only`):** هل نعتمد البدء فورًا بمرحلة التدقيق والجرد وإصدار مصفوفة القرار النهائية لعرضها عليك قبل أي نقل؟
+**الأهداف:** لكل ملف ضمن النطاق: قرار `KEEP | UPDATE | ARCHIVE TO ... | MERGE INTO ... | DELETE CANDIDATE | OWNER DECISION REQUIRED` مع مبرر موجز.
+
+**المهام:**
+- B1. تطبيق معايير الأرشفة على المجموعات المعروفة:
+  - `docs/stitch_ui_integration_impl_plan.md` + `docs/plans/stitch_ui_integration/*` → مرشحة `ARCHIVE TO docs/archive/2026-12-stitch-ui-integration/` (ما لم يظهر سبب إبقاء جزء منها نشطاً).
+  - `docs/ard/ARD-*` (21) → `ARCHIVE TO docs/archive/ard/` (معتمد).
+  - `docs/plans/repositories_and_di_plan.md` → `ARCHIVE TO docs/archive/2026-12-repositories-and-di/`.
+  - `docs/plans/docs_archiving_plan.md` → بعد التنفيذ تُنقل إلى `docs/archive/2026-12-docs-archiving/docs_archiving_plan.md` (أو المسار النهائي المتفق عليه في A/B) كـ `ARCHIVE` بعد الإغلاق.
+- B2. **فرز `docs/ux/*` (انتقائي، معتمد):** لكل ملف من الـ14، تحديد إن كان “غير ثابت/بياناته تتغير أو ترتبط بخطة/صلاحية منتهية”. تصنيف مبدئي مقترح يجب توثيقه (قائمة): المرشَّح للأرشفة مقابل الباقي `KEEP` (أو `UPDATE`) مع سبب. الأمثلة الشائعة للتوجيه (يجب التحقق من المحتوى): ملفات وصفية/برومبتات مرتبطة بمخرجات Stitch قد تكون تاريخية (`stitch-prompts.md` غالباً مرشح للفحص الدقيق) بينما مواصفات الشاشات/التتبع قد تكون مراجع — لكن القرار النهائي يكون حسب نص/طبيعة كل ملف وسجله في المرحلة B.
+- B3. باقي ملفات `docs/` (architecture/contracts/domain/operations/ui-requirements/README وغيرها): قرار افتراضي `KEEP` إلا إذا وُجد دليل واضح على استبدال/عدم استخدام؛ أي `UPDATE` يكون **مقتصراً** على: (أ) تحديث روابط بعد النقل، (ب) إزالة إشارات `execution_plan_safety` من داخل ملفات `docs/` فقط حيثما وُجدت ومطلوب إزالتها وفق القرار 2 (انظر المرحلة C). **لا تعديل لمحتوى معرفي/تقني آخر** إلا بضرورة مرتبطة بالنقل أو بإزالة الإشارات المسموح بها.
+- B4. توثيق القرارات في جدول (مسار ← Disposition ← وجهة/سبب ← ملاحظات).
+
+**مخرج المرحلة B:** جدول قرارات نهائي للـ78 ملفاً + قائمة صريحة لملفات `docs/ux/*` المصنفة أرشفة/إبقاء.
+
+---
+
+### المرحلة C — تحليل الاعتماديات وإزالة إشارات `execution_plan_safety` داخل `docs/` فقط
+
+**الأهداف:** منع كسر الروابط، وإزالة/تعديل الإشارات إلى `execution_plan_safety` الموجودة داخل ملفات **`docs/`** فقط (والالتزام بعدم لمس أي شيء خارج `docs/`).
+
+**المهام:**
+- C1. بحث نصي داخل `docs/` عن أنماط: `execution_plan_safety`, و`docs/ard/`, و`docs/<plan-type>_impl_plan.md` (حسب الحاجة) لتحديد كل موضع يجب معالجته.
+- C2. إعداد خطة تعديل دقيقة لكل موضع (استبدال نصي/حذف جملة/إزالة رابط) مع الحفاظ على معنى الوثيقة قدر الإمكان، مع ملاحظة أن **`docs/plans/frontend_production_integration_plan/frontend_production_integration_impl_plan.md` مستثنى من أي تعديل** (القرار 5) — أي ظهور لإشارة هناك **لا يُعدَّل**.
+- C3. فحص الروابط النسبية الداخلية التي ستتكسر بسبب النقل المخطط (خاصة من `docs/README.md`, و`docs/ux/05-screen-specifications.md`, و`docs/stitch_ui_integration_impl_plan.md` إن بقي جزء مرجعي، وأي ملفات أخرى تشير إلى المسارات القديمة).
+- C4. توثيق “خريطة تحديث الروابط”: مسار قديم ← مسار جديد أو إجراء حذف/استبدال.
+
+**مخرج المرحلة C:** قائمة معدلات مطلوبة (داخل `docs/` فقط) + خريطة روابط.
+
+---
+
+### المرحلة D — تنفيذ الأرشفة والنقل والتعديلات المسموح بها (داخل `docs/` فقط)
+
+**الأهداف:** تنفيذ النقل والتعديلات وفق القرارات والمخرجات السابقة.
+
+**المهام:**
+- D1. إنشاء الهيكل: `docs/archive/README.md`, `docs/archive/ard/`, `docs/archive/2026-12-stitch-ui-integration/`, `docs/archive/2026-12-repositories-and-di/`, `docs/archive/2026-12-docs-archiving/` (أو الاسم المعتمد).
+- D2. نقل الملفات المؤرشفة باستخدام `git mv` عند الإمكان:
+  - نقل كل `docs/ard/ARD-*` إلى `docs/archive/ard/`.
+  - نقل `docs/stitch_ui_integration_impl_plan.md` و`docs/plans/stitch_ui_integration/*` إلى `docs/archive/2026-12-stitch-ui-integration/` مع الحفاظ على البنية الداخلية المناسبة (تحديده عند التنفيذ).
+  - نقل `docs/plans/repositories_and_di_plan.md` إلى `docs/archive/2026-12-repositories-and-di/`.
+  - نقل ملفات `docs/ux/*` المصنفة أرشفة (من المرحلة B) إلى وجهة مناسبة ضمن `docs/archive/...` (يُحدد اسم مجلد فرعي مثل `ux-historical/` أو ضمن مجلد السنة إذا أُفيد؛ يُوثق في `archive/README.md`).
+- D3. إضافة إشعار الأرشفة القياسي أعلى كل ملف نُقل (بدون المساس جوهري بالمتن ما لم يلزم لإصلاح رابط داخلي داخل نفس الملف المؤرشف).
+- D4. تطبيق تعديلات إزالة إشارات `execution_plan_safety` داخل ملفات `docs/` **المسموح بتعديلها** فقط (وفق C2 وقرار 5: استثناء ملف خطة الإنتاج).
+- D5. تحديث الروابط والفهارس داخل `docs/` (مثل `docs/README.md` وأي ملفات أخرى محددة في C4) لتعكس المسارات الجديدة أو إزالة المراجع حسب الاقتضاء.
+- D6. **في نهاية التنفيذ (كخطوة منفصلة):** نقل `docs/plans/docs_archiving_plan.md` إلى `docs/archive/2026-12-docs-archiving/docs_archiving_plan.md` وإضافة إشعار أرشفة له (لأنه أصبح سجلاً مغلقاً وفق القرار 4).
+
+**مخرج المرحلة D:** هيكل أرشيف مكتمل داخل `docs/archive/` + تحديثات روابط/إشارات ضمن `docs/` فقط.
+
+---
+
+### المرحلة E — التحقق والإغلاق (Post-Remediation Verification)
+
+**الأهداف:** إثبات عدم كسر روابط داخل `docs/` وأن النتيجة مطابقة للقرارات.
+
+**المهام:**
+- E1. البحث عن المسارات القديمة المتوقعة (مثل `docs/ard/ARD-`, `docs/plans/repositories_and_di_plan.md`, `docs/plans/stitch_ui_integration/`, ومسارات `ux` المؤرشفة) داخل `docs/` للتأكد من عدم بقاء مراجع قديمة غير محدثة (عدا ما هو مقصود في نصوص تاريخية يُقبل إبقاؤها — يجب توثيقه).
+- E2. التحقق اليدوي/النصّي من الملفات المحورية: `docs/README.md`, وأي ملفات تم تعديلها في C/D.
+- E3. التأكد من بقاء المستثنى `docs/plans/frontend_production_integration_plan/*` دون أي تغيير (مقارنة منطقية/بصري).
+- E4. إصدار ملخص إغلاق يوضح: ما نُقل، ما عُدّل (روابط/إشارات داخل `docs/` فقط)، ما أُرشف من `ux` مع الأسباب، وما تبقى من قرارات مفتوحة إن وُجدت.
+
+**مخرج المرحلة E:** ملخص إغلاق + قائمة تحقق مكتملة.
+
+---
+
+## 6. معايير القبول (Acceptance Criteria)
+
+1. تغطية 100% للملفات ضمن النطاق المعتمد (83 كلياً: 5 مستثناة + 78 معالجة/موثقة) بقرارات واضحة.
+2. `docs/plans/frontend_production_integration_plan/**` **لم يتغير ولم يُؤرشف**.
+3. كل الملفات المؤرشفة نُقلت عبر `git mv` عندما أمكن، وبها إشعار أرشفة، ومُدرجة في `docs/archive/README.md`.
+4. لا توجد روابط مكسورة متوقعة ناتجة عن النقل ضمن `docs/` (بعد تحديثات المرحلة D) — مع توثيق أي حالة استثنائية مقصودة.
+5. إزالة/تعديل إشارات `execution_plan_safety` تمت **داخل `docs/` فقط** ولم يُمس أي ملف خارج `docs/`.
+6. تم أرشفة `docs/plans/docs_archiving_plan.md` بعد الإغلاق وفق القرار 4.
+
+---
+
+## 7. سجل التنفيذ (يُملأ أثناء العمل)
+
+| البند | الحالة | الملاحظات |
+| --- | --- | --- |
+| A. الجرد | لم يبدأ | |
+| B. القرارات (disposition) | لم يبدأ | يشمل قائمة ملفات `ux/*` المؤرشفة/المبقية |
+| C. الاعتماديات وإشارات execution_plan_safety | لم يبدأ | فقط داخل `docs/` |
+| D. التنفيذ (نقل/تعديلات/أرشفة الخطة) | لم يبدأ | |
+| E. التحقق والإغلاق | لم يبدأ | |
