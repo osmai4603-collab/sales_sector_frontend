@@ -66,12 +66,14 @@ class OrdersController extends BaseController<PagedState<SalesOrderViewModel>> {
   }
 
   Future<CommandState<SalesOrderViewModel>> create(
-    SalesOrderViewModel input,
-  ) async {
+    SalesOrderViewModel input, {
+    RequestContext? context,
+  }) async {
     final result = await runCommandState(
       () async {
         final response = await _repository.create(
           OrdersMapper.toRequest(input),
+          context: context,
         );
         return response.isSuccess
             ? ApiSuccess<SalesOrderViewModel>(
@@ -86,10 +88,13 @@ class OrdersController extends BaseController<PagedState<SalesOrderViewModel>> {
     return result ?? commandState;
   }
 
-  Future<CommandState<SalesOrderViewModel>> confirm(String id) async {
+  Future<CommandState<SalesOrderViewModel>> confirm(
+    String id, {
+    RequestContext? context,
+  }) async {
     final result = await runCommandState(
       () async {
-        final response = await _repository.confirm(id);
+        final response = await _repository.confirm(id, context: context);
         return response.isSuccess
             ? ApiSuccess<SalesOrderViewModel>(
                 OrdersMapper.fromApi(response.data),
@@ -108,6 +113,7 @@ class OrdersController extends BaseController<PagedState<SalesOrderViewModel>> {
     required String approvalType,
     required String requestedBy,
     required String decidedBy,
+    RequestContext? context,
   }) async {
     final result = await runCommandState(
       () async {
@@ -118,6 +124,7 @@ class OrdersController extends BaseController<PagedState<SalesOrderViewModel>> {
             requestedBy: requestedBy,
             decidedBy: decidedBy,
           ),
+          context: context,
         );
         return response.isSuccess
             ? ApiSuccess<SalesOrderViewModel>(
@@ -132,10 +139,13 @@ class OrdersController extends BaseController<PagedState<SalesOrderViewModel>> {
     return result ?? commandState;
   }
 
-  Future<CommandState<SalesOrderViewModel>> cancel(String id) async {
+  Future<CommandState<SalesOrderViewModel>> cancel(
+    String id, {
+    RequestContext? context,
+  }) async {
     final result = await runCommandState(
       () async {
-        final response = await _repository.cancel(id);
+        final response = await _repository.cancel(id, context: context);
         return response.isSuccess
             ? ApiSuccess<SalesOrderViewModel>(
                 OrdersMapper.fromApi(response.data),

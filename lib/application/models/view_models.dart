@@ -420,12 +420,14 @@ class SalesInvoiceViewModel {
     required this.total,
     required this.lines,
     this.invoiceNumber,
+    this.createdBy = '',
   });
 
   final String id;
   final String customerId;
   final String orderId;
   final String? invoiceNumber;
+  final String createdBy;
   final String currency;
   final String commercialStatus;
   final String accountingStatus;

@@ -1,28 +1,27 @@
 import 'package:flutter/material.dart';
 
+import '../../../application/models/view_models.dart';
 import '../../../core/themes/design_tokens.dart';
+import '../../../core/utils/currency_places.dart';
 import '../../../core/widgets/sales_widgets.dart';
 
 class PricingSummaryCard extends StatelessWidget {
   const PricingSummaryCard({
     super.key,
-    required this.subtotal,
-    required this.discount,
-    required this.tax,
-    required this.total,
+    required this.breakdown,
+    required this.currency,
   });
 
-  final double subtotal;
-  final double discount;
-  final double tax;
-  final double total;
+  final PricingBreakdownViewModel breakdown;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
     final tokens = SalesThemeTokens.of(context);
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    String amount(double value) => value.toStringAsFixed(2);
-
+    final places = CurrencyPlaces.placesFor(currency);
+    final discount =
+        breakdown.lineDiscountTotal + breakdown.documentDiscountTotal;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -38,22 +37,26 @@ class PricingSummaryCard extends StatelessWidget {
             SizedBox(height: tokens.spacing.medium),
             _SummaryRow(
               label: isArabic ? 'الإجمالي الفرعي' : 'Subtotal',
-              value: amount(subtotal),
+              value: breakdown.subtotal.roundToPlaces(places).toPlainString(),
+              currency: currency,
             ),
             _SummaryRow(
               label: isArabic ? 'الخصم' : 'Discount',
-              value: amount(discount),
+              value: discount.roundToPlaces(places).toPlainString(),
               danger: true,
+              currency: currency,
             ),
             _SummaryRow(
-              label: isArabic ? 'الضريبة 5%' : 'Tax 5%',
-              value: amount(tax),
+              label: isArabic ? 'الضريبة' : 'Tax',
+              value: breakdown.taxTotal.roundToPlaces(places).toPlainString(),
+              currency: currency,
             ),
             const Divider(),
             _SummaryRow(
               label: isArabic ? 'الإجمالي' : 'Total',
-              value: amount(total),
+              value: breakdown.total.roundToPlaces(places).toPlainString(),
               emphasize: true,
+              currency: currency,
             ),
           ],
         ),
@@ -66,6 +69,7 @@ class _SummaryRow extends StatelessWidget {
   const _SummaryRow({
     required this.label,
     required this.value,
+    required this.currency,
     this.emphasize = false,
     this.danger = false,
   });
@@ -74,6 +78,7 @@ class _SummaryRow extends StatelessWidget {
   final String value;
   final bool emphasize;
   final bool danger;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +97,7 @@ class _SummaryRow extends StatelessWidget {
           ),
           SalesNumericText(
             value,
-            currency: 'YER',
+            currency: currency,
             style: TextStyle(
               color: danger ? tokens.colors.dangerFg : null,
               fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,

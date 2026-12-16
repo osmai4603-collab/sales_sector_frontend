@@ -2,46 +2,68 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sales_api/sales_api.dart';
 
+import '../../../application/core/application_core.dart';
+import '../../../application/features/features.dart';
+import '../../../application/models/models.dart';
+import '../../../core/di/injection.dart';
 import '../../../core/themes/design_tokens.dart';
+import '../../../core/utils/decimal_money.dart';
 import '../../../core/widgets/sales_confirm_dialog.dart';
 import '../../../core/widgets/sales_notice_banner.dart';
 import '../../../core/widgets/sales_status_badge.dart';
 
+String _formatQuantity(DecimalMoney quantity) {
+  var value = quantity.toPlainString();
+  if (value.contains('.')) {
+    value = value.replaceFirst(RegExp(r'0+$'), '');
+    value = value.replaceFirst(RegExp(r'\.$'), '');
+  }
+  return value;
+}
+
 class DeliveryLineData {
   const DeliveryLineData({
     required this.sku,
+    this.orderLineId,
     required this.nameEn,
     required this.nameAr,
     required this.orderedQuantity,
     required this.deliveredQuantity,
-    this.deliverNowQuantity = 0,
+    required this.deliverNowQuantity,
   });
 
   final String sku;
+  final String? orderLineId;
   final String nameEn;
   final String nameAr;
-  final int orderedQuantity;
-  final int deliveredQuantity;
-  final int deliverNowQuantity;
+  final DecimalMoney orderedQuantity;
+  final DecimalMoney deliveredQuantity;
+  final DecimalMoney deliverNowQuantity;
 
-  int get remainingQuantity => orderedQuantity - deliveredQuantity;
+  DecimalMoney get remainingQuantity =>
+      (orderedQuantity - deliveredQuantity).maxZero();
 
   /// Zero leaves a line unselected; every selected quantity must fit in the
   /// remaining order quantity.
   bool get isQuantityValid =>
-      deliverNowQuantity == 0 ||
-      (deliverNowQuantity > 0 && deliverNowQuantity <= remainingQuantity);
+      deliverNowQuantity.isZero ||
+      (!deliverNowQuantity.isNegative &&
+          (deliverNowQuantity < remainingQuantity ||
+              deliverNowQuantity == remainingQuantity));
 
   String name(bool isArabic) => isArabic ? nameAr : nameEn;
 
   DeliveryLineData copyWith({
-    int? deliveredQuantity,
-    int? deliverNowQuantity,
+    DecimalMoney? deliveredQuantity,
+    DecimalMoney? deliverNowQuantity,
   }) {
     return DeliveryLineData(
       sku: sku,
+      orderLineId: orderLineId,
       nameEn: nameEn,
       nameAr: nameAr,
       orderedQuantity: orderedQuantity,
@@ -71,11 +93,12 @@ class DeliveryOrderData {
   String customerName(bool isArabic) =>
       isArabic ? customerNameAr : customerNameEn;
 
-  bool get hasSelectedQuantity =>
-      lines.any((line) => line.deliverNowQuantity > 0);
+  bool get hasSelectedQuantity => lines.any(
+    (line) =>
+        !line.deliverNowQuantity.isZero && !line.deliverNowQuantity.isNegative,
+  );
 
-  bool get allQuantitiesValid =>
-      lines.every((line) => line.isQuantityValid);
+  bool get allQuantitiesValid => lines.every((line) => line.isQuantityValid);
 
   bool get canSubmit =>
       isConfirmed &&
@@ -93,38 +116,22 @@ class DeliveryOrderData {
       lines: lines ?? this.lines,
     );
   }
-
-  factory DeliveryOrderData.sample({String? id}) => DeliveryOrderData(
-    id: id?.trim().isNotEmpty == true ? id!.trim() : 'order-00181',
-    orderNumber: 'SO-2026-00181',
-    customerNameEn: 'Al-Ufuq Industrial Supplies Est.',
-    customerNameAr: 'مؤسسة الأفق للتوريدات الصناعية',
-    isConfirmed: true,
-    lines: const [
-      DeliveryLineData(
-        sku: 'SKU-1042',
-        nameEn: 'Standard Industrial Controller',
-        nameAr: 'وحدة تحكم صناعية قياسية',
-        orderedQuantity: 10,
-        deliveredQuantity: 6,
-      ),
-      DeliveryLineData(
-        sku: 'SKU-3018',
-        nameEn: 'Three-Phase Circuit Breaker',
-        nameAr: 'قاطع كهربائي ثلاثي الطور',
-        orderedQuantity: 20,
-        deliveredQuantity: 12,
-      ),
-    ],
-  );
 }
 
 class DeliveryRecordingScreen extends StatefulWidget {
-  const DeliveryRecordingScreen({super.key, this.initialOrderId, this.order});
+  const DeliveryRecordingScreen({
+    super.key,
+    this.initialOrderId,
+    this.order,
+    this.ordersController,
+    this.fulfillmentController,
+  });
 
   /// Order ID supplied from `/deliveries/new?order_id=...`.
   final String? initialOrderId;
   final DeliveryOrderData? order;
+  final OrdersController? ordersController;
+  final FulfillmentController? fulfillmentController;
 
   @override
   State<DeliveryRecordingScreen> createState() =>
@@ -132,19 +139,37 @@ class DeliveryRecordingScreen extends StatefulWidget {
 }
 
 class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
-  late DeliveryOrderData _order;
+  DeliveryOrderData? _order;
   late final TextEditingController _orderIdController;
   late final TextEditingController _dateController;
-  late Map<String, TextEditingController> _quantityControllers;
+  Map<String, TextEditingController> _quantityControllers = {};
+  OrdersController? _ordersController;
+  late final FulfillmentController _fulfillmentController;
+  late final bool _ownsOrdersController;
+  late final bool _ownsFulfillmentController;
   String? _recordedDeliveryNumber;
-  int _nextDeliveryNumber = 95;
+  String? _actionError;
+  bool _commandInProgress = false;
 
   @override
   void initState() {
     super.initState();
+    _ownsOrdersController =
+        widget.order == null && widget.ordersController == null;
+    _ownsFulfillmentController = widget.fulfillmentController == null;
+    if (widget.order == null) {
+      _ordersController = widget.ordersController ?? sl<OrdersController>();
+    }
+    _fulfillmentController =
+        widget.fulfillmentController ?? sl<FulfillmentController>();
     _initializeOrder();
-    _orderIdController = TextEditingController(text: _order.id);
+    _orderIdController = TextEditingController(
+      text: widget.initialOrderId ?? _order?.id ?? '',
+    );
     _dateController = TextEditingController(text: '2026-12-10');
+    if (widget.order == null) {
+      _ordersController!.load(page: 1, pageSize: 100);
+    }
   }
 
   @override
@@ -157,12 +182,13 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
   }
 
   void _initializeOrder() {
-    _order =
-        widget.order ?? DeliveryOrderData.sample(id: widget.initialOrderId);
+    if (widget.order != null) _order = widget.order;
+    final order = _order;
+    if (order == null) return;
     _quantityControllers = {
-      for (final line in _order.lines)
+      for (final line in order.lines)
         line.sku: TextEditingController(
-          text: line.deliverNowQuantity.toString(),
+          text: line.deliverNowQuantity.toPlainString(),
         ),
     };
   }
@@ -172,7 +198,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
       controller.dispose();
     }
     _initializeOrder();
-    _orderIdController.text = _order.id;
+    _orderIdController.text = widget.initialOrderId ?? _order?.id ?? '';
     _recordedDeliveryNumber = null;
     setState(() {});
   }
@@ -184,79 +210,206 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
     for (final controller in _quantityControllers.values) {
       controller.dispose();
     }
+    if (_ownsOrdersController) _ordersController?.close();
+    if (_ownsFulfillmentController) _fulfillmentController.close();
     super.dispose();
   }
 
-  bool get _isArabic =>
-      Localizations.localeOf(context).languageCode == 'ar';
+  bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
 
   void _updateQuantity(DeliveryLineData line, String value) {
-    final quantity = int.tryParse(value.trim()) ?? 0;
+    final order = _order;
+    if (order == null) return;
+    DecimalMoney quantity;
+    try {
+      quantity = DecimalMoney.parse(
+        value.trim().isEmpty ? '0' : value,
+        places: 6,
+      );
+    } catch (_) {
+      quantity = DecimalMoney.parse('-1', places: 6);
+    }
     final updatedLines = [
-      for (final current in _order.lines)
+      for (final current in order.lines)
         if (current.sku == line.sku)
           current.copyWith(deliverNowQuantity: quantity)
         else
           current,
     ];
     setState(() {
-      _order = _order.copyWith(lines: updatedLines);
+      _order = order.copyWith(lines: updatedLines);
       _recordedDeliveryNumber = null;
+      _actionError = null;
     });
   }
 
   Future<void> _recordDelivery() async {
-    if (!_order.canSubmit) return;
+    final order = _order;
+    if (order == null || !order.canSubmit || _commandInProgress) return;
 
     final isArabic = _isArabic;
-    final selectedLines = _order.lines
-        .where((line) => line.deliverNowQuantity > 0)
+    final selectedLines = order.lines
+        .where(
+          (line) =>
+              !line.deliverNowQuantity.isZero &&
+              !line.deliverNowQuantity.isNegative,
+        )
         .toList();
     final confirmed = await SalesConfirmDialog.show(
       context,
-      title: isArabic ? 'تأكيد تسجيل التسليم النهائي' : 'Confirm final delivery',
+      title: isArabic
+          ? 'تأكيد تسجيل التسليم النهائي'
+          : 'Confirm final delivery',
       message: isArabic
           ? 'سيُسجّل هذا التسليم نهائيًا ولا يمكن تعديله أو التراجع عنه. هل تريد المتابعة؟'
           : 'This delivery will be recorded permanently and cannot be changed or undone. Continue?',
-      confirmLabel: isArabic ? 'تسجيل التسليم نهائيًا' : 'Record delivery permanently',
+      confirmLabel: isArabic
+          ? 'تسجيل التسليم نهائيًا'
+          : 'Record delivery permanently',
       cancelLabel: isArabic ? 'عودة' : 'Go back',
       tone: SalesStatusTone.danger,
       details: Directionality(
         textDirection: ui.TextDirection.ltr,
         child: Text(
-          '${_order.id} · ${selectedLines.length} ${isArabic ? 'بنود' : 'lines'}',
+          '${order.id} · ${selectedLines.length} ${isArabic ? 'بنود' : 'lines'}',
           style: Theme.of(context).textTheme.titleSmall,
         ),
       ),
     );
     if (!confirmed || !mounted) return;
 
-    final recordNumber =
-        'DEL-2026-${_nextDeliveryNumber.toString().padLeft(5, '0')}';
-    _nextDeliveryNumber++;
     setState(() {
-      _order = _order.copyWith(
-        lines: [
-          for (final line in _order.lines)
-            line.copyWith(
-              deliveredQuantity:
-                  line.deliveredQuantity + line.deliverNowQuantity,
-              deliverNowQuantity: 0,
-            ),
-        ],
-      );
-      for (final controller in _quantityControllers.values) {
-        controller.text = '0';
-      }
-      _recordedDeliveryNumber = recordNumber;
+      _commandInProgress = true;
+      _actionError = null;
     });
+    final input = DeliveryViewModel(
+      orderId: order.id,
+      lines: [
+        for (final line in selectedLines)
+          DeliveryLineViewModel(
+            orderLineId: line.orderLineId ?? line.sku,
+            quantity: line.deliverNowQuantity,
+          ),
+      ],
+    );
+    final result = await _fulfillmentController.record(
+      order.id,
+      input,
+      context: RequestContext(idempotencyKey: generateIdempotencyKey()),
+    );
+    if (!mounted) return;
+    setState(() => _commandInProgress = false);
+    if (result is CommandSuccess<DeliveryViewModel>) {
+      final delivery = result.result;
+      setState(() {
+        _order = order.copyWith(
+          lines: [
+            for (final line in order.lines)
+              line.copyWith(
+                deliveredQuantity:
+                    line.deliveredQuantity + line.deliverNowQuantity,
+                deliverNowQuantity: DecimalMoney.zero(places: 6),
+              ),
+          ],
+        );
+        for (final controller in _quantityControllers.values) {
+          controller.text = '0';
+        }
+        _recordedDeliveryNumber =
+            delivery.deliveryNumber ?? delivery.id ?? 'recorded';
+      });
+    } else if (result is CommandFailure<DeliveryViewModel>) {
+      setState(() => _actionError = _formatError(result.error));
+    }
+  }
+
+  String _formatError(ApiError error) {
+    final status = error.statusCode;
+    final code = error.code?.toString();
+    final prefix = [
+      if (status != null) status.toString(),
+      if (code != null && code.isNotEmpty) code,
+    ].join(' ');
+    return [
+      if (prefix.isNotEmpty) prefix,
+      error.message,
+      if (error.correlationId != null && error.correlationId!.isNotEmpty)
+        '${_isArabic ? 'معرّف الارتباط' : 'Correlation ID'}: ${error.correlationId}',
+    ].join(' ');
+  }
+
+  DeliveryOrderData _fromViewModel(SalesOrderViewModel order) {
+    return DeliveryOrderData(
+      id: order.id,
+      orderNumber: order.orderNumber,
+      customerNameEn: order.customerId,
+      customerNameAr: order.customerId,
+      isConfirmed: order.orderStatus == OrderStatus.confirmed,
+      lines: order.lines
+          .map(
+            (line) => DeliveryLineData(
+              sku: line.id ?? line.productId,
+              orderLineId: line.id,
+              nameEn: line.productId,
+              nameAr: line.productId,
+              orderedQuantity: line.orderedQuantity.roundToPlaces(6),
+              deliveredQuantity: line.deliveredQuantity.roundToPlaces(6),
+              deliverNowQuantity: DecimalMoney.zero(places: 6),
+            ),
+          )
+          .toList(growable: false),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.order == null) {
+      return BlocBuilder<OrdersController, PagedState<SalesOrderViewModel>>(
+        bloc: _ordersController!,
+        builder: (context, state) {
+          if (_order == null && state is PagedSuccess<SalesOrderViewModel>) {
+            final selected = widget.initialOrderId == null
+                ? (state.items.isEmpty ? null : state.items.first)
+                : state.items.cast<SalesOrderViewModel?>().firstWhere(
+                    (item) => item?.id == widget.initialOrderId,
+                    orElse: () =>
+                        state.items.isEmpty ? null : state.items.first,
+                  );
+            if (selected != null) {
+              _order = _fromViewModel(selected);
+              _initializeOrder();
+              _orderIdController.text = selected.id;
+            }
+          }
+          final order = _order;
+          if (order == null) {
+            return SafeArea(
+              child: Center(
+                child: state is PagedLoadingFirstPage
+                    ? const CircularProgressIndicator()
+                    : state is PagedFailure
+                    ? SalesNoticeBanner(
+                        title: 'Unable to load sales orders',
+                        message: _formatError(
+                          (state as PagedFailure<SalesOrderViewModel>).error,
+                        ),
+                        tone: SalesStatusTone.danger,
+                      )
+                    : const Text('No sales orders found'),
+              ),
+            );
+          }
+          return _buildOrderContent(context, order);
+        },
+      );
+    }
+    return _buildOrderContent(context, _order!);
+  }
+
+  Widget _buildOrderContent(BuildContext context, DeliveryOrderData order) {
     final tokens = SalesThemeTokens.of(context);
     final isArabic = _isArabic;
-    final canSubmit = _order.canSubmit;
+    final canSubmit = order.canSubmit;
 
     return SafeArea(
       child: LayoutBuilder(
@@ -289,15 +442,19 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                                 ? 'تسجيل تسليم جزئي أو كامل لأمر بيع مؤكد.'
                                 : 'Record a partial or full delivery for a confirmed sales order.',
                             style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: tokens.colors.textSecondary,
-                                ),
+                                ?.copyWith(color: tokens.colors.textSecondary),
                           ),
                         ],
                       ),
-                      const SalesStatusBadge(
-                        label: 'UI preview · no API calls',
-                        tone: SalesStatusTone.info,
+                      SalesStatusBadge(
+                        label: _commandInProgress
+                            ? (isArabic ? 'جارٍ التسجيل' : 'Recording')
+                            : (isArabic
+                                  ? 'خادم التسليم'
+                                  : 'Server fulfillment'),
+                        tone: _commandInProgress
+                            ? SalesStatusTone.info
+                            : SalesStatusTone.success,
                         dense: true,
                       ),
                     ],
@@ -307,14 +464,22 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                     SalesNoticeBanner(
                       key: const ValueKey('delivery-recorded'),
                       message: isArabic
-                          ? 'تم تسجيل التسليم $_recordedDeliveryNumber محليًا للمعاينة فقط.'
-                          : 'Delivery $_recordedDeliveryNumber was recorded locally for this preview only.',
+                          ? 'تم تسجيل التسليم $_recordedDeliveryNumber بنجاح.'
+                          : 'Delivery $_recordedDeliveryNumber was recorded successfully.',
                       tone: SalesStatusTone.success,
                     ),
                     SizedBox(height: tokens.spacing.medium),
                   ],
+                  if (_actionError != null) ...[
+                    SalesNoticeBanner(
+                      key: const ValueKey('delivery-error'),
+                      message: _actionError!,
+                      tone: SalesStatusTone.danger,
+                    ),
+                    SizedBox(height: tokens.spacing.medium),
+                  ],
                   _OrderContextCard(
-                    order: _order,
+                    order: order,
                     orderIdController: _orderIdController,
                     dateController: _dateController,
                     isArabic: isArabic,
@@ -331,7 +496,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                   ),
                   SizedBox(height: tokens.spacing.medium),
                   _DeliveryLinesTable(
-                    order: _order,
+                    order: order,
                     controllers: _quantityControllers,
                     isArabic: isArabic,
                     onQuantityChanged: _updateQuantity,
@@ -360,7 +525,9 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                             key: const ValueKey('orders-navigation'),
                             onPressed: () => context.go('/orders'),
                             icon: const Icon(Icons.shopping_cart_outlined),
-                            label: Text(isArabic ? 'أوامر البيع' : 'Sales orders'),
+                            label: Text(
+                              isArabic ? 'أوامر البيع' : 'Sales orders',
+                            ),
                           ),
                           TextButton.icon(
                             key: const ValueKey('invoices-navigation'),
@@ -372,7 +539,9 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                       ),
                       FilledButton.icon(
                         key: const ValueKey('delivery-submit'),
-                        onPressed: canSubmit ? _recordDelivery : null,
+                        onPressed: canSubmit && !_commandInProgress
+                            ? _recordDelivery
+                            : null,
                         icon: const Icon(Icons.local_shipping_outlined),
                         label: Text(
                           isArabic ? 'تسجيل التسليم' : 'Record delivery',
@@ -380,7 +549,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                       ),
                     ],
                   ),
-                  if (!_order.isConfirmed) ...[
+                  if (!order.isConfirmed) ...[
                     SizedBox(height: tokens.spacing.small),
                     Text(
                       isArabic
@@ -521,9 +690,7 @@ class _ContextValue extends StatelessWidget {
     return InputDecorator(
       decoration: InputDecoration(
         labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: tokens.radii.controlRadius,
-        ),
+        border: OutlineInputBorder(borderRadius: tokens.radii.controlRadius),
         enabledBorder: OutlineInputBorder(
           borderRadius: tokens.radii.controlRadius,
           borderSide: BorderSide(color: tokens.colors.borderControl),
@@ -606,16 +773,20 @@ class _DeliveryLinesTable extends StatelessWidget {
                   child: TextField(
                     key: ValueKey('delivery-qty-${line.sku}'),
                     controller: controllers[line.sku],
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,٠-٩٫]')),
+                    ],
                     onChanged: (value) => onQuantityChanged(line, value),
                     decoration: InputDecoration(
                       labelText: isArabic ? 'الكمية' : 'Quantity',
                       errorText: line.isQuantityValid
                           ? null
                           : (isArabic
-                                ? 'الحد الأقصى ${line.remainingQuantity}'
-                                : 'Maximum ${line.remainingQuantity}'),
+                                ? 'الحد الأقصى ${_formatQuantity(line.remainingQuantity)}'
+                                : 'Maximum ${_formatQuantity(line.remainingQuantity)}'),
                       isDense: true,
                     ),
                   ),
@@ -658,17 +829,14 @@ class _DeliveryLinesTable extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: tokens.colors.borderDefault),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: table,
-          ),
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: table),
         ],
       ),
     );
   }
 
-  Widget _quantity(int value) => Directionality(
+  Widget _quantity(DecimalMoney value) => Directionality(
     textDirection: ui.TextDirection.ltr,
-    child: Text(value.toString(), textAlign: TextAlign.end),
+    child: Text(_formatQuantity(value), textAlign: TextAlign.end),
   );
 }

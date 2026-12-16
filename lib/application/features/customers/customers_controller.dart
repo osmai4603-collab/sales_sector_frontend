@@ -128,6 +128,7 @@ class CustomersController
     detailState = result.isSuccess
         ? AsyncSuccess(CustomersMapper.fromApi(result.data))
         : AsyncFailure<CustomerViewModel>(result.error);
+    emit(state);
   }
 
   Future<CommandState<CustomerViewModel>> create(

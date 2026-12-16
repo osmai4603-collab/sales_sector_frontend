@@ -69,13 +69,15 @@ class FulfillmentController
 
   Future<CommandState<DeliveryViewModel>> record(
     String orderId,
-    DeliveryViewModel input,
-  ) async {
+    DeliveryViewModel input, {
+    RequestContext? context,
+  }) async {
     final result = await runCommandState(
       () async {
         final response = await _repository.record(
           orderId,
           FulfillmentMapper.toRequest(input),
+          context: context,
         );
         return response.isSuccess
             ? ApiSuccess<DeliveryViewModel>(

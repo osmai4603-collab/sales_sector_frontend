@@ -6,6 +6,7 @@ import 'package:sales_sector_frontend/ui/screens/invoicing/invoicing_screen.dart
 import 'package:sales_sector_frontend/ui/screens/payments/payments_screen.dart';
 import 'package:sales_sector_frontend/ui/screens/returns/sales_returns_screen.dart';
 import 'package:sales_sector_frontend/core/widgets/sales_action_button.dart';
+import 'package:sales_sector_frontend/core/utils/decimal_money.dart';
 
 void main() {
   testWidgets(
@@ -60,12 +61,12 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(900, 1100));
     final invoice = _invoice(
-      total: 100,
-      notes: const [
+      total: DecimalMoney.parse('100'),
+      notes: [
         AdjustmentNote(
           noteNumber: 'CN-001',
           type: AdjustmentNoteType.creditNote,
-          amount: 25,
+          amount: DecimalMoney.parse('25'),
           currency: 'YER',
           reasonEn: 'Existing adjustment',
           reasonAr: 'تسوية سابقة',
@@ -141,26 +142,88 @@ void main() {
   });
 }
 
+List<SalesInvoice> _testInvoices() => [
+  SalesInvoice(
+    invoiceNumber: 'INV-2026-00312',
+    orderNumber: 'SO-2026-00181',
+    customerNameEn: 'Al-Ufuq Industrial Supplies Est.',
+    customerNameAr: 'مؤسسة الأفق للتوريدات الصناعية',
+    createdBy: 'user-01',
+    commercialStatus: InvoiceCommercialStatus.commercialPosted,
+    accountingStatus: InvoiceAccountingStatus.pending,
+    subtotal: DecimalMoney.parse('42000'),
+    taxTotal: DecimalMoney.parse('6200'),
+    grandTotal: DecimalMoney.parse('48200'),
+    currency: 'SAR',
+    issueDate: '2026-12-09',
+    lines: const [],
+    notes: [
+      AdjustmentNote(
+        noteNumber: 'CN-2026-00041',
+        type: AdjustmentNoteType.creditNote,
+        amount: DecimalMoney.parse('2400'),
+        currency: 'SAR',
+        reasonEn: 'Received quantity variance adjustment',
+        reasonAr: 'تسوية فرق كمية مستلمة',
+      ),
+    ],
+  ),
+  SalesInvoice(
+    invoiceNumber: 'INV-2026-00315',
+    orderNumber: 'SO-2026-00184',
+    customerNameEn: 'Al-Nukhba Trading & Contracting Co.',
+    customerNameAr: 'شركة النخبة للتجارة والمقاولات',
+    createdBy: 'user-02',
+    commercialStatus: InvoiceCommercialStatus.draft,
+    accountingStatus: InvoiceAccountingStatus.pending,
+    subtotal: DecimalMoney.parse('115000'),
+    taxTotal: DecimalMoney.parse('5550'),
+    grandTotal: DecimalMoney.parse('120550'),
+    currency: 'YER',
+    issueDate: '2026-12-10',
+    lines: const [],
+    notes: const [],
+  ),
+  SalesInvoice(
+    invoiceNumber: 'INV-2026-00298',
+    orderNumber: 'SO-2026-00168',
+    customerNameEn: 'Rowad Energy & Services Co.',
+    customerNameAr: 'شركة رواد الطاقة والخدمات',
+    createdBy: 'user-03',
+    commercialStatus: InvoiceCommercialStatus.commercialPosted,
+    accountingStatus: InvoiceAccountingStatus.reconciliationRequired,
+    subtotal: DecimalMoney.parse('80000'),
+    taxTotal: DecimalMoney.parse('4000'),
+    grandTotal: DecimalMoney.parse('84000'),
+    currency: 'YER',
+    issueDate: '2026-12-04',
+    lines: const [],
+    notes: const [],
+  ),
+];
 SalesInvoice _invoice({
   String createdBy = 'user-02',
-  double total = 100,
+  DecimalMoney? total,
   List<AdjustmentNote> notes = const [],
-}) => SalesInvoice(
-  invoiceNumber: 'INV-TEST-1',
-  orderNumber: 'SO-TEST-1',
-  customerNameEn: 'Test Customer',
-  customerNameAr: 'عميل الاختبار',
-  createdBy: createdBy,
-  commercialStatus: InvoiceCommercialStatus.draft,
-  accountingStatus: InvoiceAccountingStatus.pending,
-  subtotal: total,
-  taxTotal: 0,
-  grandTotal: total,
-  currency: 'YER',
-  issueDate: '2026-12-11',
-  lines: const [],
-  notes: notes,
-);
+}) {
+  final invoiceTotal = total ?? DecimalMoney.parse('100');
+  return SalesInvoice(
+    invoiceNumber: 'INV-TEST-1',
+    orderNumber: 'SO-TEST-1',
+    customerNameEn: 'Test Customer',
+    customerNameAr: 'عميل الاختبار',
+    createdBy: createdBy,
+    commercialStatus: InvoiceCommercialStatus.draft,
+    accountingStatus: InvoiceAccountingStatus.pending,
+    subtotal: invoiceTotal,
+    taxTotal: DecimalMoney.zero(),
+    grandTotal: invoiceTotal,
+    currency: 'YER',
+    issueDate: '2026-12-11',
+    lines: const [],
+    notes: notes,
+  );
+}
 
 class _InvoicingTestApp extends StatefulWidget {
   const _InvoicingTestApp({this.invoices});
@@ -178,7 +241,12 @@ class _InvoicingTestAppState extends State<_InvoicingTestApp> {
       GoRoute(
         path: '/invoices',
         builder: (context, state) =>
-            Scaffold(body: InvoicingScreen(invoices: widget.invoices)),
+            Scaffold(
+              body: InvoicingScreen(
+                invoices: widget.invoices ?? _testInvoices(),
+                currentUserId: 'user-01',
+              ),
+            ),
       ),
       GoRoute(
         path: '/payments',

@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sales_api/sales_api.dart';
 
 import '../../../../core/themes/design_tokens.dart';
-import '../product_catalog_screen.dart';
+import '../../../../application/models/models.dart';
 
 class ProductDetailPanel extends StatelessWidget {
   const ProductDetailPanel({
     super.key,
     required this.item,
+    required this.uoms,
     required this.onClose,
   });
 
-  final ProductCatalogItem item;
+  final SellableItemViewModel item;
+  final List<UnitOfMeasure> uoms;
   final VoidCallback onClose;
+
+  String _uomLabel(String id) {
+    for (final uom in uoms) {
+      if (uom.id == id) return '${uom.code} · ${uom.name}';
+    }
+    return id;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +40,7 @@ class ProductDetailPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    isArabic ? item.nameAr : item.nameEn,
+                    item.name,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
@@ -45,8 +55,8 @@ class ProductDetailPanel extends StatelessWidget {
             for (final entry in [
               ('SKU', item.sku),
               ('ItemRef', item.itemRef),
-              ('BaseUOMID', item.baseUomId),
-              ('TaxCode', item.taxCode),
+              ('BaseUOMID', _uomLabel(item.baseUomId)),
+              ('TaxCode', item.taxCode ?? '-'),
             ])
               Padding(
                 padding: EdgeInsets.symmetric(

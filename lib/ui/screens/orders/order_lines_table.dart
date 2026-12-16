@@ -4,10 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/themes/design_tokens.dart';
+import '../../../core/utils/currency_places.dart';
+import '../../../core/utils/decimal_money.dart';
 import 'order_models.dart';
 
 class OrderLinesTable extends StatelessWidget {
-  const OrderLinesTable({super.key, required this.lines, required this.currency});
+  const OrderLinesTable({
+    super.key,
+    required this.lines,
+    required this.currency,
+  });
 
   final List<SalesOrderLineData> lines;
   final String currency;
@@ -21,18 +27,12 @@ class OrderLinesTable extends StatelessWidget {
       headingRowColor: WidgetStatePropertyAll(tokens.colors.bgSubtle),
       columns: [
         DataColumn(label: Text(isArabic ? 'الصنف' : 'Item')),
-        DataColumn(
-          label: Text(isArabic ? 'الكمية' : 'Qty'),
-          numeric: true,
-        ),
+        DataColumn(label: Text(isArabic ? 'الكمية' : 'Qty'), numeric: true),
         DataColumn(
           label: Text(isArabic ? 'سعر الوحدة' : 'Unit price'),
           numeric: true,
         ),
-        DataColumn(
-          label: Text(isArabic ? 'الضريبة' : 'Tax'),
-          numeric: true,
-        ),
+        DataColumn(label: Text(isArabic ? 'الضريبة' : 'Tax'), numeric: true),
         DataColumn(
           label: Text(isArabic ? 'إجمالي السطر' : 'Line total'),
           numeric: true,
@@ -54,9 +54,8 @@ class OrderLinesTable extends StatelessWidget {
                         textDirection: ui.TextDirection.ltr,
                         child: Text(
                           line.sku,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: tokens.colors.textSecondary,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: tokens.colors.textSecondary),
                         ),
                       ),
                     ],
@@ -102,10 +101,7 @@ class OrderLinesTable extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: tokens.colors.borderDefault),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: table,
-          ),
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: table),
         ],
       ),
     );
@@ -116,8 +112,15 @@ class OrderLinesTable extends StatelessWidget {
     child: Text(value, textAlign: TextAlign.end),
   );
 
-  String _amount(double value) => NumberFormat.currency(
-    name: currency,
-    decimalDigits: currency == 'YER' ? 3 : 2,
-  ).format(value);
+  String _amount(DecimalMoney value) =>
+      NumberFormat.currency(
+        name: currency,
+        decimalDigits: CurrencyPlaces.placesFor(currency),
+      ).format(
+        double.parse(
+          value
+              .roundToPlaces(CurrencyPlaces.placesFor(currency))
+              .toPlainString(),
+        ),
+      );
 }

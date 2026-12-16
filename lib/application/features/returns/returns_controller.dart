@@ -67,20 +67,41 @@ class ReturnsController
   }
 
   Future<CommandState<SalesReturnViewModel>> request(
-    SalesReturnViewModel input,
-  ) => _transition(
+    SalesReturnViewModel input, {
+    RequestContext? context,
+  }) => _transition(
     'returns.request',
-    () => _repository.request(ReturnsMapper.toRequest(input)),
+    () => _repository.request(ReturnsMapper.toRequest(input), context: context),
   );
 
-  Future<CommandState<SalesReturnViewModel>> approve(String id) =>
-      _transition('returns.approve.$id', () => _repository.approve(id));
-  Future<CommandState<SalesReturnViewModel>> inspect(String id) =>
-      _transition('returns.inspect.$id', () => _repository.inspect(id));
-  Future<CommandState<SalesReturnViewModel>> complete(String id) =>
-      _transition('returns.complete.$id', () => _repository.complete(id));
-  Future<CommandState<SalesReturnViewModel>> reject(String id) =>
-      _transition('returns.reject.$id', () => _repository.reject(id));
+  Future<CommandState<SalesReturnViewModel>> approve(
+    String id, {
+    RequestContext? context,
+  }) => _transition(
+    'returns.approve.$id',
+    () => _repository.approve(id, context: context),
+  );
+  Future<CommandState<SalesReturnViewModel>> inspect(
+    String id, {
+    RequestContext? context,
+  }) => _transition(
+    'returns.inspect.$id',
+    () => _repository.inspect(id, context: context),
+  );
+  Future<CommandState<SalesReturnViewModel>> complete(
+    String id, {
+    RequestContext? context,
+  }) => _transition(
+    'returns.complete.$id',
+    () => _repository.complete(id, context: context),
+  );
+  Future<CommandState<SalesReturnViewModel>> reject(
+    String id, {
+    RequestContext? context,
+  }) => _transition(
+    'returns.reject.$id',
+    () => _repository.reject(id, context: context),
+  );
 
   Future<CommandState<SalesReturnViewModel>> _transition(
     String key,

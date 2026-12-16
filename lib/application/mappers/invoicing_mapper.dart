@@ -25,6 +25,7 @@ class InvoicingMapper {
       customerId: api.customerId,
       orderId: api.orderId,
       invoiceNumber: api.invoiceNumber.isEmpty ? null : api.invoiceNumber,
+      createdBy: api.createdBy,
       currency: api.currency,
       commercialStatus: api.commercialStatus,
       accountingStatus: api.accountingStatus,

@@ -1,22 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sales_api/sales_api.dart';
 
+import '../../../../application/core/application_core.dart';
+import '../../../../application/features/reports/reports_controller.dart';
 import '../../../../core/themes/design_tokens.dart';
 import '../../../../core/widgets/sales_widgets.dart';
 
-class FulfillmentBacklogTab extends StatelessWidget {
-  const FulfillmentBacklogTab({super.key});
+class FulfillmentBacklogTab extends StatefulWidget {
+  const FulfillmentBacklogTab({super.key, required this.controller});
+
+  final ReportsController controller;
+
+  @override
+  State<FulfillmentBacklogTab> createState() => _FulfillmentBacklogTabState();
+}
+
+class _FulfillmentBacklogTabState extends State<FulfillmentBacklogTab> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.controller.loadFulfillmentBacklog();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = SalesThemeTokens.of(context);
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final rows = const [
-      ('SO-1042', 'شركة الأفق', '2026-12-07', 40, 24, 'جزئي'),
-      ('SO-1038', 'المؤسسة التجارية', '2026-12-05', 25, 0, 'معلق'),
-      ('SO-1031', 'الصفوة للتوريد', '2026-12-02', 18, 18, 'جزئي'),
-    ];
-
     return ListView(
       padding: EdgeInsets.all(tokens.spacing.medium),
       children: [
@@ -30,43 +43,84 @@ class FulfillmentBacklogTab extends StatelessWidget {
             ),
           ],
         ),
-        LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                columns: [
-                  DataColumn(label: Text(isArabic ? 'رقم الأمر' : 'Order')),
-                  DataColumn(label: Text(isArabic ? 'العميل' : 'Customer')),
-                  DataColumn(label: Text(isArabic ? 'التاريخ' : 'Date')),
-                  DataColumn(label: Text(isArabic ? 'المطلوب' : 'Requested')),
-                  DataColumn(label: Text(isArabic ? 'المسلّم' : 'Delivered')),
-                  DataColumn(label: Text(isArabic ? 'الحالة' : 'Status')),
-                ],
-                rows: [
-                  for (final row in rows)
-                    DataRow(
-                      cells: [
-                        DataCell(Text(row.$1)),
-                        DataCell(Text(row.$2)),
-                        DataCell(SalesNumericText(row.$3)),
-                        DataCell(SalesNumericText('${row.$4}')),
-                        DataCell(SalesNumericText('${row.$5}')),
-                        DataCell(
-                          SalesStatusBadge(
-                            label: row.$6,
-                            tone: row.$5 == 0
-                                ? SalesStatusTone.pending
-                                : SalesStatusTone.warning,
-                          ),
+        BlocBuilder<ReportsController, AsyncViewState<Object>>(
+          bloc: widget.controller,
+          builder: (context, state) {
+            if (state is AsyncLoading<Object> ||
+                state is AsyncInitial<Object>) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (state is AsyncFailure) {
+              final error = (state as AsyncFailure).error;
+              return SalesNoticeBanner(
+                tone: SalesStatusTone.danger,
+                title: isArabic
+                    ? 'تعذر تحميل المتأخرات'
+                    : 'Unable to load backlog',
+                message: error.message,
+                errorCode: error.code?.toString(),
+                correlationId: error.correlationId,
+                action: TextButton(
+                  onPressed: widget.controller.loadFulfillmentBacklog,
+                  child: Text(isArabic ? 'إعادة المحاولة' : 'Retry'),
+                ),
+              );
+            }
+            if (state is! AsyncSuccess<FulfillmentBacklog>) {
+              return const SizedBox.shrink();
+            }
+            final backlog = state.data;
+            return LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: DataTable(
+                    columns: [
+                      DataColumn(
+                        label: Text(
+                          isArabic ? 'التسليمات المعلقة' : 'Pending deliveries',
                         ),
-                      ],
-                    ),
-                ],
+                      ),
+                      DataColumn(
+                        label: Text(
+                          isArabic ? 'الفواتير المعلقة' : 'Pending invoices',
+                        ),
+                      ),
+                      DataColumn(label: Text(isArabic ? 'الحالة' : 'Status')),
+                    ],
+                    rows: [
+                      DataRow(
+                        cells: [
+                          DataCell(
+                            SalesNumericText('${backlog.pendingDeliveries}'),
+                          ),
+                          DataCell(
+                            SalesNumericText('${backlog.pendingInvoices}'),
+                          ),
+                          DataCell(
+                            SalesStatusBadge(
+                              label: backlog.operational
+                                  ? (isArabic ? 'تشغيلي' : 'Operational')
+                                  : (isArabic
+                                        ? 'غير تشغيلي'
+                                        : 'Not operational'),
+                              tone: backlog.operational
+                                  ? SalesStatusTone.success
+                                  : SalesStatusTone.warning,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ],
     );

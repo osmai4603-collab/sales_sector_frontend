@@ -19,6 +19,10 @@ abstract final class SalesApiPaths {
   static const quotations = '$v1/quotations';
   static String quotation(String id) => '$quotations/$id';
   static String confirmQuotation(String id) => '${quotation(id)}/confirm';
+  static String sendQuotation(String id) => '${quotation(id)}/send';
+  static String cancelQuotation(String id) => '${quotation(id)}/cancel';
+  static String rejectQuotation(String id) => '${quotation(id)}/reject';
+  static String convertQuotation(String id) => '${quotation(id)}/convert';
 
   static const orders = '$v1/orders';
   static String order(String id) => '$orders/$id';

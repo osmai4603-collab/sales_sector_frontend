@@ -5,14 +5,16 @@ import 'package:flutter/material.dart';
 import '../../../core/themes/design_tokens.dart';
 import '../../../core/widgets/sales_action_button.dart';
 import '../../../core/widgets/sales_monetary_field.dart';
+import '../../../core/utils/decimal_money.dart';
+import '../../../core/utils/currency_places.dart';
 
 enum PaymentType { payment, advance }
 
 typedef PaymentSubmitHandler =
-    Future<void> Function(
+    Future<String?> Function(
       PaymentType type,
       String customerName,
-      double amount,
+      DecimalMoney amount,
       String idempotencyKey,
     );
 
@@ -72,7 +74,18 @@ class _PaymentFormCardState extends State<PaymentFormCard> {
       return;
     }
 
-    final amount = double.parse(_amountController.text);
+    final places = CurrencyPlaces.placesFor(widget.currency);
+    late final DecimalMoney amount;
+    try {
+      amount = DecimalMoney.parse(_amountController.text, places: places);
+    } catch (_) {
+      setState(() {
+        _feedback = widget.isArabic
+            ? 'أدخل مبلغًا صالحًا.'
+            : 'Enter a valid amount.';
+      });
+      return;
+    }
     final key = _newIdempotencyKey();
     setState(() {
       _isSubmitting = true;
@@ -83,23 +96,42 @@ class _PaymentFormCardState extends State<PaymentFormCard> {
 
     try {
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      await widget.onSubmit(_type, _customer, amount, key);
+      final error = await widget.onSubmit(_type, _customer, amount, key);
       if (!mounted) return;
       setState(() {
-        _amountController.clear();
-        _feedback = widget.isArabic
-            ? 'تم تسجيل العملية محليًا للمعاينة فقط.'
-            : 'Payment recorded locally for preview only.';
+        if (error == null) {
+          _amountController.clear();
+          _feedback = widget.isArabic
+              ? 'تم تسجيل الدفعة بنجاح.'
+              : 'Payment recorded successfully.';
+        } else {
+          _feedback = error;
+        }
       });
-      widget.onDirtyChanged?.call(false);
+      if (error == null) widget.onDirtyChanged?.call(false);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
   String? _validateAmount(String? value) {
-    final amount = double.tryParse(value ?? '');
-    if (amount == null || amount <= 0) {
+    DecimalMoney amount;
+    try {
+      amount = DecimalMoney.parse(
+        value ?? '',
+        places: CurrencyPlaces.placesFor(widget.currency),
+      );
+    } catch (_) {
+      return widget.isArabic
+          ? 'أدخل مبلغًا أكبر من صفر.'
+          : 'Enter an amount greater than zero.';
+    }
+    if (!amount.isNegative && amount.isZero) {
+      return widget.isArabic
+          ? 'أدخل مبلغًا أكبر من صفر.'
+          : 'Enter an amount greater than zero.';
+    }
+    if (amount.isNegative) {
       return widget.isArabic
           ? 'أدخل مبلغًا أكبر من صفر.'
           : 'Enter an amount greater than zero.';

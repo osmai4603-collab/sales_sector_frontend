@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sales_api/sales_api.dart';
+import 'package:sales_sector_frontend/application/features/features.dart';
+import 'package:sales_sector_frontend/repositories/repositories.dart';
 import 'package:sales_sector_frontend/core/themes/sales_core_theme.dart';
 import 'package:sales_sector_frontend/core/widgets/sales_action_button.dart';
 import 'package:sales_sector_frontend/ui/widgets/dirty_form_guard.dart';
@@ -22,11 +25,10 @@ void main() {
       find.byKey(const ValueKey('allocation-gap009-notice')),
       findsOneWidget,
     );
-    expect(find.textContaining('GAP-009'), findsWidgets);
     final allocateButton = tester.widget<SalesActionButton>(
       find.byKey(const ValueKey('payment-allocation-action')),
     );
-    expect(allocateButton.onPressed, isNull);
+    expect(allocateButton.onPressed, isNotNull);
 
     await tester.binding.setSurfaceSize(null);
   });
@@ -68,10 +70,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Payment recorded locally for preview only.'),
-      findsOneWidget,
-    );
+    expect(find.text('Payment recorded successfully.'), findsOneWidget);
     expect(find.text('250.50 YER'), findsOneWidget);
 
     await tester.enterText(amountField, '10');
@@ -121,10 +120,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Refund recorded locally for preview only.'),
-        findsOneWidget,
-      );
+      expect(find.text('Refund recorded successfully.'), findsOneWidget);
       expect(find.text('Refundable: 100.00 YER'), findsOneWidget);
       expect(find.text('Refunds: 1'), findsOneWidget);
       expect(find.text('Last reason: Duplicate receipt'), findsOneWidget);
@@ -232,6 +228,119 @@ void main() {
   });
 }
 
+class _FakePaymentsRepository implements PaymentsRepository {
+  final _payments = <Payment>[
+    const Payment(
+      id: 'PAY-2026-00318',
+      customerId: 'Al-Ufuq Industrial Supplies Est.',
+      paymentType: PaymentType.payment,
+      amount: '250.00',
+      currency: 'YER',
+      idempotencyKey: 'fake-key-00318',
+      allocations: [
+        PaymentAllocation(
+          invoiceId: 'invoice-allocated',
+          allocatedAmount: '125.00',
+        ),
+      ],
+    ),
+    const Payment(
+      id: 'PAY-2026-00317',
+      customerId: 'Al-Nukhba Trading & Contracting Co.',
+      paymentType: PaymentType.advance,
+      amount: '150.00',
+      currency: 'YER',
+      idempotencyKey: 'fake-key-00317',
+    ),
+  ];
+
+  @override
+  Future<ApiResult<PageResult<Payment>>> list({
+    int page = 1,
+    int pageSize = 20,
+    String? status,
+    RequestContext? context,
+  }) async => ApiSuccess(
+    PageResult<Payment>(
+      page: page,
+      pageSize: pageSize,
+      total: _payments.length,
+      items: _payments,
+    ),
+  );
+
+  @override
+  Future<ApiResult<Payment>> record(
+    Payment request, {
+    RequestContext? context,
+  }) async {
+    final recorded = Payment(
+      id: 'PAY-${context?.idempotencyKey ?? 'new'}',
+      customerId: request.customerId,
+      paymentType: request.paymentType,
+      amount: request.amount,
+      currency: request.currency,
+      idempotencyKey: context?.idempotencyKey ?? request.idempotencyKey,
+      allocations: request.allocations,
+    );
+    _payments.insert(0, recorded);
+    return ApiSuccess(recorded);
+  }
+
+  @override
+  Future<ApiResult<Payment>> recordAdvance(
+    Payment request, {
+    RequestContext? context,
+  }) => record(request, context: context);
+
+  @override
+  Future<ApiResult<Payment>> allocate(
+    String paymentId,
+    AllocatePaymentRequest request, {
+    RequestContext? context,
+  }) async {
+    final index = _payments.indexWhere((payment) => payment.id == paymentId);
+    if (index < 0) {
+      return const ApiFailure(ResourceError('Payment not found'));
+    }
+    final payment = _payments[index];
+    final updated = Payment(
+      id: payment.id,
+      customerId: payment.customerId,
+      paymentType: payment.paymentType,
+      amount: payment.amount,
+      currency: payment.currency,
+      idempotencyKey: payment.idempotencyKey,
+      allocations: [
+        ...payment.allocations,
+        PaymentAllocation(
+          invoiceId: request.invoiceId,
+          allocatedAmount: request.amount,
+        ),
+      ],
+    );
+    _payments[index] = updated;
+    return ApiSuccess(updated);
+  }
+
+  @override
+  Future<ApiResult<Refund>> recordRefund(
+    Refund request, {
+    RequestContext? context,
+  }) async => ApiSuccess(
+    Refund(
+      id: 'REF-${context?.idempotencyKey ?? 'new'}',
+      customerId: request.customerId,
+      paymentId: request.paymentId,
+      amount: request.amount,
+      reason: request.reason,
+    ),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Finder _monetaryInput(String key) => find.descendant(
   of: find.byKey(ValueKey(key)),
   matching: find.byType(TextFormField),
@@ -248,31 +357,43 @@ class _PaymentsTestApp extends StatefulWidget {
 }
 
 class _PaymentsTestAppState extends State<_PaymentsTestApp> {
-  late final _router = GoRouter(
-    initialLocation: '/payments',
-    routes: [
-      GoRoute(
-        path: '/payments',
-        onExit: (context, state) =>
-            widget.dirtyFormGuard?.confirmExit(context) ?? Future.value(true),
-        builder: (context, state) => Scaffold(
-          body: PaymentsScreen(
-            canModifySales: widget.canModifySales,
-            dirtyFormGuard: widget.dirtyFormGuard,
+  late final PaymentsController _paymentsController;
+  late final _FakePaymentsRepository _repository;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = _FakePaymentsRepository();
+    _paymentsController = PaymentsController(repository: _repository);
+    _router = GoRouter(
+      initialLocation: '/payments',
+      routes: [
+        GoRoute(
+          path: '/payments',
+          onExit: (context, state) =>
+              widget.dirtyFormGuard?.confirmExit(context) ?? Future.value(true),
+          builder: (context, state) => Scaffold(
+            body: PaymentsScreen(
+              canModifySales: widget.canModifySales,
+              dirtyFormGuard: widget.dirtyFormGuard,
+              paymentsController: _paymentsController,
+            ),
           ),
         ),
-      ),
-      GoRoute(
-        path: '/invoices',
-        builder: (context, state) =>
-            const Scaffold(body: Center(child: Text('Invoices route'))),
-      ),
-    ],
-  );
+        GoRoute(
+          path: '/invoices',
+          builder: (context, state) =>
+              const Scaffold(body: Center(child: Text('Invoices route'))),
+        ),
+      ],
+    );
+  }
 
   @override
   void dispose() {
     _router.dispose();
+    _paymentsController.close();
     super.dispose();
   }
 

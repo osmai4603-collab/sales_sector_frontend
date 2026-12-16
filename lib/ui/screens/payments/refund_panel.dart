@@ -3,8 +3,11 @@ import '../../../core/themes/design_tokens.dart';
 import '../../../core/widgets/sales_action_button.dart';
 import '../../../core/widgets/sales_monetary_field.dart';
 import '../../../core/widgets/sales_numeric_text.dart';
+import '../../../core/utils/currency_places.dart';
+import '../../../core/utils/decimal_money.dart';
 
-typedef RefundSubmitHandler = void Function(double amount, String reason);
+typedef RefundSubmitHandler =
+    Future<String?> Function(DecimalMoney amount, String reason);
 
 class RefundPanel extends StatefulWidget {
   const RefundPanel({
@@ -21,7 +24,7 @@ class RefundPanel extends StatefulWidget {
 
   final String paymentReference;
   final String customerName;
-  final double refundableBalance;
+  final DecimalMoney refundableBalance;
   final String currency;
   final RefundSubmitHandler onSubmit;
   final ValueChanged<bool>? onDirtyChanged;
@@ -47,13 +50,24 @@ class _RefundPanelState extends State<RefundPanel> {
   }
 
   String? _validateAmount(String? value) {
-    final amount = double.tryParse(value ?? '');
-    if (amount == null || amount <= 0) {
+    DecimalMoney amount;
+    try {
+      amount = DecimalMoney.parse(
+        value ?? '',
+        places: CurrencyPlaces.placesFor(widget.currency),
+      );
+    } catch (_) {
       return widget.isArabic
           ? 'أدخل مبلغًا أكبر من صفر.'
           : 'Enter an amount greater than zero.';
     }
-    if (amount > widget.refundableBalance) {
+    if (amount.isNegative || amount.isZero) {
+      return widget.isArabic
+          ? 'أدخل مبلغًا أكبر من صفر.'
+          : 'Enter an amount greater than zero.';
+    }
+    if (!(amount < widget.refundableBalance) &&
+        amount != widget.refundableBalance) {
       return widget.isArabic
           ? 'لا يمكن أن يتجاوز الاسترداد الرصيد المتاح.'
           : 'Refund cannot exceed the refundable balance.';
@@ -68,7 +82,10 @@ class _RefundPanelState extends State<RefundPanel> {
       return;
     }
 
-    final amount = double.parse(_amountController.text);
+    final amount = DecimalMoney.parse(
+      _amountController.text,
+      places: CurrencyPlaces.placesFor(widget.currency),
+    );
     final reason = _reasonController.text.trim();
     setState(() {
       _isSubmitting = true;
@@ -76,16 +93,21 @@ class _RefundPanelState extends State<RefundPanel> {
     });
     await Future<void>.delayed(const Duration(milliseconds: 200));
     if (!mounted) return;
-    widget.onSubmit(amount, reason);
+    final error = await widget.onSubmit(amount, reason);
+    if (!mounted) return;
     setState(() {
-      _amountController.clear();
-      _reasonController.clear();
-      _feedback = widget.isArabic
-          ? 'تم تسجيل الاسترداد محليًا للمعاينة فقط.'
-          : 'Refund recorded locally for preview only.';
+      if (error == null) {
+        _amountController.clear();
+        _reasonController.clear();
+        _feedback = widget.isArabic
+            ? 'تم تسجيل الاسترداد بنجاح.'
+            : 'Refund recorded successfully.';
+      } else {
+        _feedback = error;
+      }
       _isSubmitting = false;
     });
-    widget.onDirtyChanged?.call(false);
+    if (error == null) widget.onDirtyChanged?.call(false);
   }
 
   @override
@@ -138,7 +160,7 @@ class _RefundPanelState extends State<RefundPanel> {
                 ),
                 const Spacer(),
                 SalesNumericText(
-                  widget.refundableBalance.toStringAsFixed(2),
+                  widget.refundableBalance.toPlainString(),
                   currency: widget.currency,
                   style: Theme.of(
                     context,

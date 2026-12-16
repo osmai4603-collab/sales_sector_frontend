@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/themes/design_tokens.dart';
+import '../../../core/utils/currency_places.dart';
+import '../../../core/utils/decimal_money.dart';
 import '../../../core/widgets/sales_widgets.dart';
 import 'pricing_simulator_screen.dart';
 
@@ -8,12 +10,14 @@ class PricingLineGrid extends StatefulWidget {
   const PricingLineGrid({
     super.key,
     required this.lines,
+    required this.currency,
     required this.onAdd,
     required this.onRemove,
     required this.onUpdate,
   });
 
   final List<PricingLine> lines;
+  final String currency;
   final VoidCallback onAdd;
   final ValueChanged<String> onRemove;
   final ValueChanged<PricingLine> onUpdate;
@@ -27,22 +31,28 @@ class _PricingLineGridState extends State<PricingLineGrid> {
   final Map<String, TextEditingController> _price = {};
   final Map<String, TextEditingController> _discount = {};
 
+  int get _places => CurrencyPlaces.placesFor(widget.currency);
+
+  void _syncController(
+    Map<String, TextEditingController> controllers,
+    String id,
+    String text,
+  ) {
+    final controller = controllers[id];
+    if (controller == null) {
+      controllers[id] = TextEditingController(text: text);
+    } else if (controller.text != text) {
+      controller.text = text;
+    }
+  }
+
   @override
   void didUpdateWidget(covariant PricingLineGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
     for (final line in widget.lines) {
-      _quantity.putIfAbsent(
-        line.id,
-        () => TextEditingController(text: line.quantity.toStringAsFixed(2)),
-      );
-      _price.putIfAbsent(
-        line.id,
-        () => TextEditingController(text: line.unitPrice.toStringAsFixed(2)),
-      );
-      _discount.putIfAbsent(
-        line.id,
-        () => TextEditingController(text: line.discount.toStringAsFixed(2)),
-      );
+      _syncController(_quantity, line.id, line.quantity.toPlainString());
+      _syncController(_price, line.id, line.unitPrice.toPlainString());
+      _syncController(_discount, line.id, line.lineDiscountPct.toPlainString());
     }
   }
 
@@ -50,15 +60,9 @@ class _PricingLineGridState extends State<PricingLineGrid> {
   void initState() {
     super.initState();
     for (final line in widget.lines) {
-      _quantity[line.id] = TextEditingController(
-        text: line.quantity.toStringAsFixed(2),
-      );
-      _price[line.id] = TextEditingController(
-        text: line.unitPrice.toStringAsFixed(2),
-      );
-      _discount[line.id] = TextEditingController(
-        text: line.discount.toStringAsFixed(2),
-      );
+      _syncController(_quantity, line.id, line.quantity.toPlainString());
+      _syncController(_price, line.id, line.unitPrice.toPlainString());
+      _syncController(_discount, line.id, line.lineDiscountPct.toPlainString());
     }
   }
 
@@ -72,8 +76,28 @@ class _PricingLineGridState extends State<PricingLineGrid> {
     super.dispose();
   }
 
-  double _parse(TextEditingController controller) =>
-      double.tryParse(controller.text) ?? 0;
+  DecimalMoney _parse(TextEditingController controller) {
+    try {
+      return DecimalMoney.parse(controller.text, places: _places);
+    } on FormatException {
+      return DecimalMoney.zero(places: _places);
+    }
+  }
+
+  void _update(PricingLine line) {
+    widget.onUpdate(
+      PricingLine(
+        id: line.id,
+        sku: line.sku,
+        name: line.name,
+        productId: line.productId,
+        quantity: _parse(_quantity[line.id]!),
+        unitPrice: _parse(_price[line.id]!),
+        lineDiscountPct: _parse(_discount[line.id]!),
+        taxRate: line.taxRate,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,18 +119,15 @@ class _PricingLineGridState extends State<PricingLineGrid> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: widget.onAdd,
-                  icon: const Icon(Icons.add),
-                  label: Text(isArabic ? 'إضافة سطر' : 'Add line'),
-                ),
               ],
             ),
             if (widget.lines.isEmpty)
               Padding(
                 padding: EdgeInsets.all(tokens.spacing.medium),
                 child: Text(
-                  isArabic ? 'لا توجد سطور تسعير' : 'No pricing lines',
+                  isArabic
+                      ? 'اختر صنفاً لإضافة سطر'
+                      : 'Select a product to add a line',
                 ),
               )
             else
@@ -121,65 +142,6 @@ class _PricingLineGridState extends State<PricingLineGrid> {
                             : (constraints.maxWidth -
                                       tokens.spacing.small * 2) /
                                   3;
-                        final quantityField = SalesMonetaryField(
-                          controller: _quantity.putIfAbsent(
-                            line.id,
-                            () => TextEditingController(
-                              text: line.quantity.toStringAsFixed(2),
-                            ),
-                          ),
-                          label: isArabic ? 'الكمية' : 'Quantity',
-                          onChanged: (_) => widget.onUpdate(
-                            PricingLine(
-                              id: line.id,
-                              sku: line.sku,
-                              name: line.name,
-                              quantity: _parse(_quantity[line.id]!),
-                              unitPrice: _parse(_price[line.id]!),
-                              discount: _parse(_discount[line.id]!),
-                            ),
-                          ),
-                        );
-                        final priceField = SalesMonetaryField(
-                          controller: _price.putIfAbsent(
-                            line.id,
-                            () => TextEditingController(
-                              text: line.unitPrice.toStringAsFixed(2),
-                            ),
-                          ),
-                          label: isArabic ? 'سعر الوحدة' : 'Unit price',
-                          currency: 'YER',
-                          onChanged: (_) => widget.onUpdate(
-                            PricingLine(
-                              id: line.id,
-                              sku: line.sku,
-                              name: line.name,
-                              quantity: _parse(_quantity[line.id]!),
-                              unitPrice: _parse(_price[line.id]!),
-                              discount: _parse(_discount[line.id]!),
-                            ),
-                          ),
-                        );
-                        final discountField = SalesMonetaryField(
-                          controller: _discount.putIfAbsent(
-                            line.id,
-                            () => TextEditingController(
-                              text: line.discount.toStringAsFixed(2),
-                            ),
-                          ),
-                          label: isArabic ? 'الخصم' : 'Discount',
-                          currency: 'YER',
-                          onChanged: (_) => widget.onUpdate(
-                            PricingLine(
-                              id: line.id,
-                              sku: line.sku,
-                              name: line.name,
-                              quantity: _parse(_quantity[line.id]!),
-                              unitPrice: _parse(_price[line.id]!),
-                              discount: _parse(_discount[line.id]!),
-                            ),
-                          ),
-                        );
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -212,12 +174,49 @@ class _PricingLineGridState extends State<PricingLineGrid> {
                               children: [
                                 SizedBox(
                                   width: fieldWidth,
-                                  child: quantityField,
+                                  child: SalesMonetaryField(
+                                    controller: _quantity.putIfAbsent(
+                                      line.id,
+                                      () => TextEditingController(
+                                        text: line.quantity.toPlainString(),
+                                      ),
+                                    ),
+                                    label: isArabic ? 'الكمية' : 'Quantity',
+                                    decimalPlaces: _places,
+                                    onChanged: (_) => _update(line),
+                                  ),
                                 ),
-                                SizedBox(width: fieldWidth, child: priceField),
                                 SizedBox(
                                   width: fieldWidth,
-                                  child: discountField,
+                                  child: SalesMonetaryField(
+                                    controller: _price.putIfAbsent(
+                                      line.id,
+                                      () => TextEditingController(
+                                        text: line.unitPrice.toPlainString(),
+                                      ),
+                                    ),
+                                    label: isArabic
+                                        ? 'سعر الوحدة'
+                                        : 'Unit price',
+                                    currency: widget.currency,
+                                    currencyCode: widget.currency,
+                                    onChanged: (_) => _update(line),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: fieldWidth,
+                                  child: SalesMonetaryField(
+                                    controller: _discount.putIfAbsent(
+                                      line.id,
+                                      () => TextEditingController(
+                                        text: line.lineDiscountPct
+                                            .toPlainString(),
+                                      ),
+                                    ),
+                                    label: isArabic ? 'الخصم %' : 'Discount %',
+                                    decimalPlaces: _places,
+                                    onChanged: (_) => _update(line),
+                                  ),
                                 ),
                               ],
                             ),

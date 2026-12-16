@@ -132,4 +132,61 @@ class QuotationsController
     if (result is CommandSuccess<QuotationViewModel>) await refresh();
     return result ?? commandState;
   }
+
+  Future<CommandState<QuotationViewModel>> update(
+    String id,
+    CreateQuotationInput input,
+  ) async {
+    final result = await runCommandState(
+      () async {
+        final response = await _repository.update(
+          id,
+          QuotationsMapper.toRequest(input),
+        );
+        return response.isSuccess
+            ? ApiSuccess<QuotationViewModel>(
+                QuotationsMapper.fromApi(response.data),
+              )
+            : ApiFailure<QuotationViewModel>(response.error);
+      },
+      key: 'quotations.update.$id',
+      onState: (value) => commandState = value,
+    );
+    if (result is CommandSuccess<QuotationViewModel>) await refresh();
+    return result ?? commandState;
+  }
+
+  Future<CommandState<QuotationViewModel>> send(String id) =>
+      _transition(id, 'send', _repository.send);
+
+  Future<CommandState<QuotationViewModel>> reject(String id) =>
+      _transition(id, 'reject', _repository.reject);
+
+  Future<CommandState<QuotationViewModel>> cancel(String id) =>
+      _transition(id, 'cancel', _repository.cancel);
+
+  Future<CommandState<QuotationViewModel>> convert(String id) =>
+      _transition(id, 'convert', _repository.convert);
+
+  Future<CommandState<QuotationViewModel>> _transition(
+    String id,
+    String action,
+    Future<ApiResult<Quotation>> Function(String id, {RequestContext? context})
+    operation,
+  ) async {
+    final result = await runCommandState(
+      () async {
+        final response = await operation(id);
+        return response.isSuccess
+            ? ApiSuccess<QuotationViewModel>(
+                QuotationsMapper.fromApi(response.data),
+              )
+            : ApiFailure<QuotationViewModel>(response.error);
+      },
+      key: 'quotations.$action.$id',
+      onState: (value) => commandState = value,
+    );
+    if (result is CommandSuccess<QuotationViewModel>) await refresh();
+    return result ?? commandState;
+  }
 }

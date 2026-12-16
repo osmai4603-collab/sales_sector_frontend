@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../application/core/application_core.dart';
+import '../../../../application/features/reports/reports_controller.dart';
+import '../../../../application/models/view_models.dart';
 import '../../../../core/themes/design_tokens.dart';
 import '../../../../core/widgets/sales_widgets.dart';
 
@@ -8,10 +12,12 @@ class CommercialAgingTab extends StatefulWidget {
     super.key,
     this.initialPage = 1,
     this.initialPageSize = 50,
+    required this.controller,
   });
 
   final int initialPage;
   final int initialPageSize;
+  final ReportsController controller;
 
   @override
   State<CommercialAgingTab> createState() => _CommercialAgingTabState();
@@ -32,18 +38,21 @@ class _CommercialAgingTabState extends State<CommercialAgingTab> {
     } else {
       _pageSize = widget.initialPageSize > 0 ? widget.initialPageSize : 50;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.controller.loadCommercialAging(page: _page, pageSize: _pageSize);
+      }
+    });
+  }
+
+  void _load() {
+    widget.controller.loadCommercialAging(page: _page, pageSize: _pageSize);
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = SalesThemeTokens.of(context);
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final rows = const [
-      ('C-001', 'شركة الأفق', '12,500', '0', '8,000', '4,500'),
-      ('C-008', 'المؤسسة التجارية', '26,800', '5,200', '11,600', '10,000'),
-      ('C-014', 'الصفوة للتوريد', '9,300', '9,300', '0', '0'),
-    ];
-
     return ListView(
       padding: EdgeInsets.all(tokens.spacing.medium),
       children: [
@@ -58,7 +67,13 @@ class _CommercialAgingTabState extends State<CommercialAgingTab> {
                   )
                   .toList(),
               onChanged: (value) {
-                if (value != null) setState(() => _pageSize = value);
+                if (value != null) {
+                  setState(() {
+                    _page = 1;
+                    _pageSize = value;
+                  });
+                  _load();
+                }
               },
             ),
             SizedBox(width: tokens.spacing.small),
@@ -70,52 +85,120 @@ class _CommercialAgingTabState extends State<CommercialAgingTab> {
           ],
         ),
         SizedBox(height: tokens.spacing.small),
-        LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                columns: [
-                  DataColumn(label: Text(isArabic ? 'العميل' : 'Customer')),
-                  DataColumn(label: Text(isArabic ? 'الإجمالي' : 'Total')),
-                  DataColumn(label: Text(isArabic ? 'حالياً' : 'Current')),
-                  DataColumn(label: Text(isArabic ? '31-60' : '31-60')),
-                  DataColumn(label: Text(isArabic ? '61+' : '61+')),
-                ],
-                rows: [
-                  for (final row in rows)
-                    DataRow(
-                      cells: [
-                        DataCell(Text('${row.$1} · ${row.$2}')),
-                        DataCell(SalesNumericText(row.$3, currency: 'YER')),
-                        DataCell(SalesNumericText(row.$4, currency: 'YER')),
-                        DataCell(SalesNumericText(row.$5, currency: 'YER')),
-                        DataCell(
-                          SalesStatusBadge(
-                            label: row.$6,
-                            tone: row.$6 == '0'
-                                ? SalesStatusTone.success
-                                : SalesStatusTone.danger,
-                          ),
+        BlocBuilder<ReportsController, AsyncViewState<Object>>(
+          bloc: widget.controller,
+          builder: (context, state) {
+            if (state is AsyncLoading<Object> ||
+                state is AsyncInitial<Object>) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (state is AsyncFailure) {
+              final error = (state as AsyncFailure).error;
+              return SalesNoticeBanner(
+                tone: SalesStatusTone.danger,
+                title: isArabic
+                    ? 'تعذر تحميل أعمار الديون'
+                    : 'Unable to load aging',
+                message: error.message,
+                errorCode: error.code?.toString(),
+                correlationId: error.correlationId,
+                action: TextButton(
+                  onPressed: _load,
+                  child: Text(isArabic ? 'إعادة المحاولة' : 'Retry'),
+                ),
+              );
+            }
+            if (state is AsyncEmpty) {
+              return SalesNoticeBanner(
+                tone: SalesStatusTone.info,
+                title: isArabic ? 'لا توجد بيانات' : 'No data',
+                message: isArabic
+                    ? 'لا توجد مستحقات مفتوحة في هذه الصفحة.'
+                    : 'No open receivables in this page.',
+              );
+            }
+            if (state is! AsyncSuccess<List<CommercialAgingViewModel>>) {
+              return const SizedBox.shrink();
+            }
+            final items = state.data;
+            return LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: DataTable(
+                    columns: [
+                      DataColumn(
+                        label: Text(isArabic ? 'الفاتورة' : 'Invoice'),
+                      ),
+                      DataColumn(
+                        label: Text(
+                          isArabic ? 'المبلغ المفتوح' : 'Open amount',
                         ),
-                      ],
-                    ),
-                ],
+                      ),
+                      DataColumn(
+                        label: Text(isArabic ? 'تاريخ التقرير' : 'As of'),
+                      ),
+                      DataColumn(
+                        label: Text(isArabic ? 'عمر الديون' : 'Age days'),
+                      ),
+                      DataColumn(label: Text(isArabic ? 'الحالة' : 'Status')),
+                    ],
+                    rows: [
+                      for (final item in items)
+                        DataRow(
+                          cells: [
+                            DataCell(SalesNumericText(item.invoiceId)),
+                            DataCell(
+                              SalesNumericText(
+                                item.openAmount.toPlainString(),
+                                currency: 'YER',
+                              ),
+                            ),
+                            DataCell(SalesNumericText(item.asOf)),
+                            DataCell(SalesNumericText('${item.ageDays}')),
+                            DataCell(
+                              SalesStatusBadge(
+                                label: item.operational
+                                    ? (isArabic ? 'تشغيلي' : 'Operational')
+                                    : (isArabic
+                                          ? 'غير تشغيلي'
+                                          : 'Not operational'),
+                                tone: item.operational
+                                    ? SalesStatusTone.success
+                                    : SalesStatusTone.warning,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
-              onPressed: _page > 1 ? () => setState(() => _page--) : null,
+              onPressed: _page > 1
+                  ? () {
+                      setState(() => _page--);
+                      _load();
+                    }
+                  : null,
               icon: const Icon(Icons.chevron_left),
             ),
             Text('$_page'),
             IconButton(
-              onPressed: () => setState(() => _page++),
+              onPressed: () {
+                setState(() => _page++);
+                _load();
+              },
               icon: const Icon(Icons.chevron_right),
             ),
           ],

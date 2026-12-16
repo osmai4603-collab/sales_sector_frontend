@@ -65,11 +65,15 @@ class PaymentsController extends BaseController<PagedState<PaymentViewModel>> {
         : AsyncFailure<PaymentViewModel>(result.error);
   }
 
-  Future<CommandState<PaymentViewModel>> record(PaymentViewModel input) async {
+  Future<CommandState<PaymentViewModel>> record(
+    PaymentViewModel input, {
+    RequestContext? context,
+  }) async {
     final result = await runCommandState(
       () async {
         final response = await _repository.record(
           PaymentsMapper.toRequest(input),
+          context: context,
         );
         return response.isSuccess
             ? ApiSuccess<PaymentViewModel>(
@@ -87,10 +91,15 @@ class PaymentsController extends BaseController<PagedState<PaymentViewModel>> {
   Future<CommandState<PaymentViewModel>> allocate({
     required String paymentId,
     required AllocatePaymentRequest request,
+    RequestContext? context,
   }) async {
     final result = await runCommandState(
       () async {
-        final response = await _repository.allocate(paymentId, request);
+        final response = await _repository.allocate(
+          paymentId,
+          request,
+          context: context,
+        );
         return response.isSuccess
             ? ApiSuccess<PaymentViewModel>(
                 PaymentsMapper.fromApi(response.data),
@@ -105,12 +114,14 @@ class PaymentsController extends BaseController<PagedState<PaymentViewModel>> {
   }
 
   Future<CommandState<PaymentViewModel>> recordAdvance(
-    PaymentViewModel input,
-  ) async {
+    PaymentViewModel input, {
+    RequestContext? context,
+  }) async {
     final result = await runCommandState(
       () async {
         final response = await _repository.recordAdvance(
           PaymentsMapper.toRequest(input),
+          context: context,
         );
         return response.isSuccess
             ? ApiSuccess<PaymentViewModel>(
@@ -125,9 +136,15 @@ class PaymentsController extends BaseController<PagedState<PaymentViewModel>> {
     return result ?? commandState;
   }
 
-  Future<CommandState<Refund>> recordRefund(RefundViewModel input) async {
+  Future<CommandState<Refund>> recordRefund(
+    RefundViewModel input, {
+    RequestContext? context,
+  }) async {
     return (await runCommandState(
-          () => _repository.recordRefund(PaymentsMapper.toRefundRequest(input)),
+          () => _repository.recordRefund(
+            PaymentsMapper.toRefundRequest(input),
+            context: context,
+          ),
           key: 'payments.refund',
         )) ??
         const CommandIdle<Refund>();

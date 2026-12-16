@@ -1,10 +1,8 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
+import 'package:sales_sector_frontend/application/models/view_models.dart';
 
 import '../../../../core/themes/design_tokens.dart';
 import '../../../../core/widgets/sales_widgets.dart';
-import '../customers_screen.dart';
 
 class CreateCustomerDrawer extends StatefulWidget {
   const CreateCustomerDrawer({
@@ -18,7 +16,7 @@ class CreateCustomerDrawer extends StatefulWidget {
   final String nextSuggestedCode;
   final bool isArabic;
   final VoidCallback onClose;
-  final ValueChanged<Customer> onSave;
+  final ValueChanged<CreateCustomerInput> onSave;
 
   @override
   State<CreateCustomerDrawer> createState() => _CreateCustomerDrawerState();
@@ -73,22 +71,21 @@ class _CreateCustomerDrawerState extends State<CreateCustomerDrawer> {
     final address = _addressController.text.trim();
     final paymentDays = int.parse(_paymentDaysController.text.trim());
     widget.onSave(
-      Customer(
-        uuid: _newUuid(),
-        code: _codeController.text.trim(),
+      CreateCustomerInput(
+        customerRef: _codeController.text.trim(),
+        customerCode: _codeController.text.trim(),
         name: name,
-        currency: _currency,
-        paymentDays: paymentDays,
-        status: CustomerStatus.active,
-        createdDate: DateTime.now().toIso8601String().substring(0, 10),
-        addresses: [
-          if (address.isNotEmpty)
-            CustomerAddress(
-              id: 'address-${_newUuid()}',
-              address: address,
-              isBillingDefault: _isBillingDefault,
-            ),
-        ],
+        defaultCurrency: _currency,
+        paymentTermsDays: paymentDays,
+        address: address.isEmpty
+            ? null
+            : CustomerAddressViewModel(
+                addressType: 'billing',
+                line1: address,
+                city: '',
+                countryCode: '',
+                isBillingDefault: _isBillingDefault,
+              ),
       ),
     );
   }
@@ -146,7 +143,8 @@ class _CreateCustomerDrawerState extends State<CreateCustomerDrawer> {
                                 ? 'رمز العميل'
                                 : 'Customer code',
                           ),
-                          validator: (value) => value == null || value.trim().isEmpty
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
                               ? (widget.isArabic
                                     ? 'الرمز مطلوب'
                                     : 'Customer code is required')
@@ -158,7 +156,8 @@ class _CreateCustomerDrawerState extends State<CreateCustomerDrawer> {
                           decoration: InputDecoration(
                             labelText: widget.isArabic ? 'الاسم' : 'Name',
                           ),
-                          validator: (value) => value == null || value.trim().isEmpty
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
                               ? (widget.isArabic
                                     ? 'الاسم مطلوب'
                                     : 'Name is required')
@@ -238,14 +237,6 @@ class _CreateCustomerDrawerState extends State<CreateCustomerDrawer> {
                             _dirty = true;
                           }),
                         ),
-                        SizedBox(height: tokens.spacing.medium),
-                        SalesNoticeBanner(
-                          title: 'GAP-001',
-                          tone: SalesStatusTone.info,
-                          message: widget.isArabic
-                              ? 'يمكن العثور على العميل بعد الإنشاء باستخدام UUID فقط.'
-                              : 'After creation, this customer can be found using UUID only.',
-                        ),
                       ],
                     ),
                   ),
@@ -278,14 +269,4 @@ class _CreateCustomerDrawerState extends State<CreateCustomerDrawer> {
       ),
     );
   }
-}
-
-String _newUuid() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }

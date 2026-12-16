@@ -1,3 +1,5 @@
+import '../../../core/utils/decimal_money.dart';
+
 enum OrderApprovalType { discount, credit }
 
 enum OrderApprovalStatus { pending, approved, rejected }
@@ -17,9 +19,9 @@ class SalesOrderLineData {
   final String nameEn;
   final String nameAr;
   final int quantity;
-  final double unitPrice;
-  final double taxAmount;
-  final double lineTotal;
+  final DecimalMoney unitPrice;
+  final DecimalMoney taxAmount;
+  final DecimalMoney lineTotal;
 
   String name(bool isArabic) => isArabic ? nameAr : nameEn;
 }
@@ -98,9 +100,9 @@ class SalesOrderData {
   final String invoicingPolicy;
   final int version;
   final String currency;
-  final double subtotal;
-  final double taxTotal;
-  final double total;
+  final DecimalMoney subtotal;
+  final DecimalMoney taxTotal;
+  final DecimalMoney total;
   final bool creditBlocked;
   final List<SalesOrderLineData> lines;
   final List<SalesOrderApprovalData> approvals;
@@ -146,66 +148,4 @@ class SalesOrderData {
       approvals: approvals ?? this.approvals,
     );
   }
-
-  factory SalesOrderData.sample({String? id}) => SalesOrderData(
-    id: id?.isNotEmpty == true ? id! : 'order-00184',
-    orderNumber: 'SO-2026-00184',
-    customerNameEn: 'Al-Nukhba Trading & Contracting Co.',
-    customerNameAr: 'شركة النخبة للتجارة والمقاولات',
-    orderStatus: 'Pending',
-    fulfillmentStatus: 'Not Started',
-    invoicingStatus: 'Not Invoiced',
-    paymentStatus: 'Unpaid',
-    invoicingPolicy: 'DELIVERED',
-    version: 3,
-    currency: 'YER',
-    subtotal: 115000,
-    taxTotal: 5550,
-    total: 120550,
-    creditBlocked: true,
-    lines: const [
-      SalesOrderLineData(
-        sku: 'SKU-1042',
-        nameEn: 'Standard Industrial Controller',
-        nameAr: 'وحدة تحكم صناعية قياسية',
-        quantity: 2,
-        unitPrice: 45000,
-        taxAmount: 4500,
-        lineTotal: 94500,
-      ),
-      SalesOrderLineData(
-        sku: 'SRV-2010',
-        nameEn: 'Installation & Calibration Service',
-        nameAr: 'خدمة التركيب والمعايرة',
-        quantity: 2,
-        unitPrice: 12500,
-        taxAmount: 1050,
-        lineTotal: 26050,
-      ),
-    ],
-    approvals: const [
-      SalesOrderApprovalData(
-        id: 'APR-001',
-        type: OrderApprovalType.discount,
-        status: OrderApprovalStatus.pending,
-        requestedBy: 'user-02',
-        requesterNameEn: 'Ahmed Al-Salahi',
-        requesterNameAr: 'أحمد الصلاحي',
-        requestedAt: '2026-12-10',
-        titleEn: 'Discount exceeds the allowed limit (12%)',
-        titleAr: 'خصم يتجاوز الحد المسموح (12%)',
-      ),
-      SalesOrderApprovalData(
-        id: 'APR-002',
-        type: OrderApprovalType.credit,
-        status: OrderApprovalStatus.pending,
-        requestedBy: 'user-01',
-        requesterNameEn: 'Sales Manager',
-        requesterNameAr: 'مدير المبيعات',
-        requestedAt: '2026-12-10',
-        titleEn: 'Customer credit limit review',
-        titleAr: 'مراجعة السقف الائتماني للعميل',
-      ),
-    ],
-  );
 }

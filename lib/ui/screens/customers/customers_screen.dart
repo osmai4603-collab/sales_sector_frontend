@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sales_api/sales_api.dart';
 
+import '../../../application/core/application_core.dart';
+import '../../../application/features/customers/customers_controller.dart';
+import '../../../application/models/view_models.dart';
+import '../../../core/di/injection.dart';
 import '../../../core/themes/design_tokens.dart';
 import '../../../core/widgets/sales_widgets.dart';
 import 'widgets/create_customer_drawer.dart';
@@ -59,8 +65,7 @@ class Customer {
   bool get isBillingEligible =>
       addresses.any((address) => address.isBillingDefault);
 
-  String localizedName(bool isArabic) =>
-      (isArabic ? nameAr : nameEn) ?? name;
+  String localizedName(bool isArabic) => (isArabic ? nameAr : nameEn) ?? name;
 
   Customer copyWith({CustomerStatus? status}) => Customer(
     uuid: uuid,
@@ -80,14 +85,14 @@ class CustomersScreen extends StatefulWidget {
   const CustomersScreen({
     super.key,
     this.initialCustomerId,
-    this.customers = _sampleCustomers,
     this.canCreate = true,
+    this.controller,
   });
 
   /// UUID from `/customers/:id`. Matching is exact and case-insensitive.
   final String? initialCustomerId;
-  final List<Customer> customers;
   final bool canCreate;
+  final CustomersController? controller;
 
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
@@ -96,43 +101,74 @@ class CustomersScreen extends StatefulWidget {
 class _CustomersScreenState extends State<CustomersScreen> {
   final _searchController = TextEditingController();
   CustomerStatusFilter _statusFilter = CustomerStatusFilter.all;
-  late List<Customer> _customers;
+  late final CustomersController _controller;
+  late final bool _ownsController;
+  List<Customer> _customers = const [];
   String? _selectedCustomerId;
   bool _drawerOpen = false;
+  bool _commandInProgress = false;
 
   @override
   void initState() {
     super.initState();
-    _customers = List<Customer>.of(widget.customers);
-    _selectedCustomerId = _findById(widget.initialCustomerId)?.uuid;
-    if (widget.initialCustomerId == null && _customers.isNotEmpty) {
-      _selectedCustomerId = _customers.first.uuid;
-    } else if (_selectedCustomerId == null &&
-        widget.initialCustomerId != null) {
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? sl<CustomersController>();
+    _searchController.addListener(_onSearchChanged);
+    if (widget.initialCustomerId != null) {
       _searchController.text = widget.initialCustomerId!;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadServerCustomers();
+    });
   }
 
   @override
   void didUpdateWidget(covariant CustomersScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialCustomerId != widget.initialCustomerId) {
-      _selectedCustomerId = _findById(widget.initialCustomerId)?.uuid;
       _searchController.text = widget.initialCustomerId ?? '';
-    }
-    if (!identical(oldWidget.customers, widget.customers)) {
-      _customers = List<Customer>.of(widget.customers);
-      if (_selectedCustomerId != null &&
-          _findById(_selectedCustomerId) == null) {
-        _selectedCustomerId = null;
+      _selectedCustomerId = null;
+      if (widget.initialCustomerId != null) {
+        _controller.get(widget.initialCustomerId!);
       }
     }
   }
 
   @override
   void dispose() {
+    _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
+    if (_ownsController) _controller.close();
     super.dispose();
+  }
+
+  void _onSearchChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _controller.load(
+      pageSize: 100,
+      query: _searchController.text.trim().isEmpty
+          ? null
+          : _searchController.text.trim(),
+      status: _statusFilter == CustomerStatusFilter.all
+          ? null
+          : _apiStatus(_statusFilter),
+    );
+  }
+
+  Future<void> _loadServerCustomers() async {
+    await _controller.load(pageSize: 100);
+    if (!mounted) return;
+    if (widget.initialCustomerId != null) {
+      await _controller.get(widget.initialCustomerId!);
+    } else if (_controller.state is PagedSuccess<CustomerViewModel>) {
+      final success = _controller.state as PagedSuccess<CustomerViewModel>;
+      if (success.items.isNotEmpty) {
+        setState(() => _selectedCustomerId = success.items.first.id);
+        await _controller.get(success.items.first.id);
+      }
+    }
   }
 
   Customer? _findById(String? uuid) {
@@ -145,25 +181,73 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   List<Customer> get _filteredCustomers {
-    final query = _searchController.text.trim().toLowerCase();
     return _customers.where((customer) {
       final matchesStatus =
           _statusFilter == CustomerStatusFilter.all ||
           customer.status.name == _statusFilter.name;
-      return matchesStatus &&
-          (query.isEmpty || customer.uuid.toLowerCase().contains(query));
+      return matchesStatus;
     }).toList();
   }
 
   Customer? get _selectedCustomer => _findById(_selectedCustomerId);
 
+  Customer _mapCustomer(CustomerViewModel vm) {
+    final status = CustomerStatus.values.firstWhere(
+      (value) => value.name == vm.status.toLowerCase(),
+      orElse: () => CustomerStatus.blocked,
+    );
+    final created = vm.createdAt?.toIso8601String().substring(0, 10) ?? '';
+    return Customer(
+      uuid: vm.id,
+      code: vm.customerCode,
+      name: vm.name,
+      nameAr: vm.name,
+      nameEn: vm.name,
+      currency: vm.defaultCurrency,
+      paymentDays: vm.paymentTermsDays,
+      status: status,
+      createdDate: created,
+      addresses: vm.addresses
+          .map(
+            (address) => CustomerAddress(
+              id: address.id ?? '',
+              address: address.line1,
+              addressAr: address.line1,
+              addressEn: address.line1,
+              isBillingDefault: address.isBillingDefault,
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+
+  String _formatApiError(ApiError error, bool isArabic) {
+    final correlation = error.correlationId;
+    if (correlation == null || correlation.isEmpty) return error.message;
+    return isArabic
+        ? '${error.message}\ncorrelation_id: $correlation'
+        : '${error.message}\ncorrelation_id: $correlation';
+  }
+
+  String _apiStatus(CustomerStatusFilter filter) => switch (filter) {
+    CustomerStatusFilter.active => 'Active',
+    CustomerStatusFilter.suspended => 'Suspended',
+    CustomerStatusFilter.blocked => 'Blocked',
+    CustomerStatusFilter.all => '',
+  };
+
   void _selectCustomer(Customer customer) {
     setState(() => _selectedCustomerId = customer.uuid);
+    _controller.get(customer.uuid);
     context.go('/customers/${customer.uuid}');
   }
 
-  Future<void> _changeStatus(Customer customer, CustomerStatus nextStatus) async {
+  Future<void> _changeStatus(
+    Customer customer,
+    CustomerStatus nextStatus,
+  ) async {
     if (customer.status == nextStatus) return;
+    if (_commandInProgress) return;
     if (nextStatus != CustomerStatus.active) {
       final isArabic = Localizations.localeOf(context).languageCode == 'ar';
       final confirmed = await SalesConfirmDialog.show(
@@ -178,256 +262,404 @@ class _CustomersScreenState extends State<CustomersScreen> {
       );
       if (!confirmed || !mounted) return;
     }
-    setState(() {
-      final index = _customers.indexWhere((item) => item.uuid == customer.uuid);
-      if (index != -1) _customers[index] = customer.copyWith(status: nextStatus);
-    });
+    setState(() => _commandInProgress = true);
+    final apiStatus = switch (nextStatus) {
+      CustomerStatus.active => 'Active',
+      CustomerStatus.suspended => 'Suspended',
+      CustomerStatus.blocked => 'Blocked',
+    };
+    await _controller.changeStatus(customer.uuid, apiStatus);
+    if (!mounted) return;
+    setState(() => _commandInProgress = false);
   }
 
-  void _addCustomer(Customer customer) {
-    setState(() {
-      _customers.insert(0, customer);
-      _selectedCustomerId = customer.uuid;
-      _drawerOpen = false;
-    });
-    context.go('/customers/${customer.uuid}');
+  Future<void> _addCustomer(CreateCustomerInput input) async {
+    if (_commandInProgress) return;
+    setState(() => _commandInProgress = true);
+    final result = await _controller.create(input);
+    if (!mounted) return;
+    setState(() => _commandInProgress = false);
+    if (result is CommandSuccess<CustomerViewModel>) {
+      setState(() {
+        _drawerOpen = false;
+        _selectedCustomerId = result.result.id;
+      });
+      context.go('/customers/${result.result.id}');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final tokens = SalesThemeTokens.of(context);
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final filtered = _filteredCustomers;
-    final selected = _selectedCustomer;
+    return BlocBuilder<CustomersController, PagedState<CustomerViewModel>>(
+      bloc: _controller,
+      builder: (context, pagedState) {
+        final tokens = SalesThemeTokens.of(context);
+        final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+        if (pagedState is PagedSuccess<CustomerViewModel>) {
+          _customers = pagedState.items
+              .map(_mapCustomer)
+              .toList(growable: false);
+        } else if (pagedState is PagedEmpty<CustomerViewModel>) {
+          _customers = const [];
+        } else if (pagedState is PagedFailure<CustomerViewModel> &&
+            pagedState.previousData != null) {
+          _customers = pagedState.previousData!.items
+              .map(_mapCustomer)
+              .toList(growable: false);
+        }
+        final detailState = _controller.detailState;
+        if (detailState is AsyncSuccess<CustomerViewModel>) {
+          final detail = _mapCustomer(detailState.data);
+          final index = _customers.indexWhere(
+            (item) => item.uuid == detail.uuid,
+          );
+          if (index >= 0) {
+            _customers[index] = detail;
+          } else {
+            _customers = [detail, ..._customers];
+          }
+          _selectedCustomerId ??= detail.uuid;
+          if (_selectedCustomerId == detail.uuid) {
+            // Keep route/detail selection synchronized by using mapped detail.
+          }
+        }
+        final filtered = _filteredCustomers;
+        final selected =
+            _selectedCustomer ??
+            (detailState is AsyncSuccess<CustomerViewModel>
+                ? _mapCustomer(detailState.data)
+                : null);
 
-    return SafeArea(
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        return SafeArea(
+          child: Stack(
             children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  tokens.spacing.medium,
-                  tokens.spacing.medium,
-                  tokens.spacing.medium,
-                  tokens.spacing.small,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: SalesLayout.maxContentWidth,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          isArabic ? 'العملاء' : 'Customers',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                      ),
-                      if (widget.canCreate)
-                        FilledButton.icon(
-                          onPressed: () => setState(() => _drawerOpen = true),
-                          icon: const Icon(Icons.person_add_alt_1_outlined),
-                          label: Text(isArabic ? 'إنشاء عميل' : 'Create customer'),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spacing.medium,
-                  vertical: tokens.spacing.small,
-                ),
-                child: SalesNoticeBanner(
-                  title: 'GAP-001',
-                  tone: SalesStatusTone.info,
-                  message: isArabic
-                      ? 'البحث عن العملاء متاح باستخدام UUID فقط حتى إغلاق GAP-001؛ البحث بالاسم أو الرمز غير متاح.'
-                      : 'Customer search currently supports UUID only until GAP-001 is resolved; search by name or customer code is unavailable.',
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  tokens.spacing.medium,
-                  tokens.spacing.small,
-                  tokens.spacing.medium,
-                  tokens.spacing.medium,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isNarrow = constraints.maxWidth < 640;
-                    return Wrap(
-                      spacing: tokens.spacing.medium,
-                      runSpacing: tokens.spacing.small,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: isNarrow ? constraints.maxWidth : 360,
-                          child: TextField(
-                            controller: _searchController,
-                            textDirection: TextDirection.ltr,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              labelText: isArabic
-                                  ? 'البحث باستخدام UUID'
-                                  : 'Search by UUID',
-                              hintText: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
-                              prefixIcon: const Icon(Icons.search),
-                              suffixIcon: _searchController.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: isArabic
-                                          ? 'مسح البحث'
-                                          : 'Clear search',
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() {});
-                                      },
-                                      icon: const Icon(Icons.clear),
-                                    ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: isNarrow ? constraints.maxWidth : 240,
-                          child: DropdownButtonFormField<CustomerStatusFilter>(
-                            initialValue: _statusFilter,
-                            decoration: InputDecoration(
-                              labelText: isArabic ? 'الحالة' : 'Status',
-                            ),
-                            items: [
-                              for (final status in CustomerStatusFilter.values)
-                                DropdownMenuItem(
-                                  value: status,
-                                  child: Text(_filterLabel(status, isArabic)),
-                                ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() => _statusFilter = value);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxWidth < 850) {
-                      return ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          tokens.spacing.medium,
-                          0,
-                          tokens.spacing.medium,
-                          tokens.spacing.medium,
-                        ),
-                        children: [
-                          SizedBox(
-                            height: filtered.isEmpty
-                                ? 96
-                                : (filtered.length * 104)
-                                      .clamp(104, 416)
-                                      .toDouble(),
-                            child: _CustomerList(
-                              customers: filtered,
-                              selectedCustomerId: _selectedCustomerId,
-                              isArabic: isArabic,
-                              onSelected: _selectCustomer,
-                            ),
-                          ),
-                          SizedBox(height: tokens.spacing.medium),
-                          if (selected != null)
-                            CustomerProfileCard(
-                              customer: selected,
-                              isArabic: isArabic,
-                              onStatusSelected: (status) =>
-                                  _changeStatus(selected, status),
-                            )
-                          else
-                          _NoCustomerSelected(
-                            isArabic: isArabic,
-                            hasUnknownCustomerId:
-                                widget.initialCustomerId != null &&
-                                selected == null,
-                          ),
-                        ],
-                      );
-                    }
-                    return Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        tokens.spacing.medium,
-                        0,
-                        tokens.spacing.medium,
-                        tokens.spacing.medium,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacing.medium,
+                      tokens.spacing.medium,
+                      tokens.spacing.medium,
+                      tokens.spacing.small,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: SalesLayout.maxContentWidth,
                       ),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SizedBox(
-                            width: 340,
-                            child: _CustomerList(
-                              customers: filtered,
-                              selectedCustomerId: _selectedCustomerId,
-                              isArabic: isArabic,
-                              onSelected: _selectCustomer,
+                          Expanded(
+                            child: Text(
+                              isArabic ? 'العملاء' : 'Customers',
+                              style: Theme.of(context).textTheme.headlineSmall,
                             ),
                           ),
-                          SizedBox(width: tokens.spacing.medium),
-                          Expanded(
-                            child: selected == null
-                                ? _NoCustomerSelected(
-                                    isArabic: isArabic,
-                                    hasUnknownCustomerId:
-                                        widget.initialCustomerId != null,
-                                  )
-                                : SingleChildScrollView(
-                                    child: CustomerProfileCard(
-                                      customer: selected,
-                                      isArabic: isArabic,
-                                      onStatusSelected: (status) =>
-                                          _changeStatus(selected, status),
-                                    ),
-                                  ),
-                          ),
+                          if (widget.canCreate)
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  setState(() => _drawerOpen = true),
+                              icon: const Icon(Icons.person_add_alt_1_outlined),
+                              label: Text(
+                                isArabic ? 'إنشاء عميل' : 'Create customer',
+                              ),
+                            ),
                         ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spacing.medium,
+                      vertical: tokens.spacing.small,
+                    ),
+                    child:
+                        pagedState is PagedLoadingFirstPage<CustomerViewModel>
+                        ? const LinearProgressIndicator()
+                        : pagedState is PagedFailure<CustomerViewModel>
+                        ? SalesNoticeBanner(
+                            title: isArabic
+                                ? 'تعذر تحميل العملاء'
+                                : 'Unable to load customers',
+                            tone: SalesStatusTone.danger,
+                            message: _formatApiError(
+                              pagedState.error,
+                              isArabic,
+                            ),
+                          )
+                        : pagedState is PagedEmpty<CustomerViewModel>
+                        ? SalesNoticeBanner(
+                            title: isArabic ? 'لا يوجد عملاء' : 'No customers',
+                            tone: SalesStatusTone.info,
+                            message: isArabic
+                                ? 'لا توجد سجلات عملاء متاحة.'
+                                : 'No customer records are available.',
+                          )
+                        : pagedState is PagedSuccess<CustomerViewModel> &&
+                              pagedState.page * pagedState.pageSize <
+                                  pagedState.total
+                        ? Center(
+                            child: TextButton(
+                              onPressed: _controller.loadNextPage,
+                              child: Text(
+                                isArabic ? 'تحميل المزيد' : 'Load more',
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacing.medium,
+                      tokens.spacing.small,
+                      tokens.spacing.medium,
+                      tokens.spacing.medium,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isNarrow = constraints.maxWidth < 640;
+                        return Wrap(
+                          spacing: tokens.spacing.medium,
+                          runSpacing: tokens.spacing.small,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: isNarrow ? constraints.maxWidth : 360,
+                              child: TextField(
+                                controller: _searchController,
+                                textDirection: TextDirection.ltr,
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  labelText: isArabic
+                                      ? 'البحث باستخدام UUID'
+                                      : 'Search by UUID',
+                                  hintText:
+                                      'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+                                  prefixIcon: const Icon(Icons.search),
+                                  suffixIcon: _searchController.text.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: isArabic
+                                              ? 'مسح البحث'
+                                              : 'Clear search',
+                                          onPressed: () {
+                                            _searchController.clear();
+                                            setState(() {});
+                                          },
+                                          icon: const Icon(Icons.clear),
+                                        ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: isNarrow ? constraints.maxWidth : 240,
+                              child:
+                                  DropdownButtonFormField<CustomerStatusFilter>(
+                                    initialValue: _statusFilter,
+                                    decoration: InputDecoration(
+                                      labelText: isArabic ? 'الحالة' : 'Status',
+                                    ),
+                                    items: [
+                                      for (final status
+                                          in CustomerStatusFilter.values)
+                                        DropdownMenuItem(
+                                          value: status,
+                                          child: Text(
+                                            _filterLabel(status, isArabic),
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (value) {
+                                      if (value != null) {
+                                        setState(() => _statusFilter = value);
+                                        _controller.load(
+                                          pageSize: 100,
+                                          query:
+                                              _searchController.text
+                                                  .trim()
+                                                  .isEmpty
+                                              ? null
+                                              : _searchController.text.trim(),
+                                          status:
+                                              value == CustomerStatusFilter.all
+                                              ? null
+                                              : _apiStatus(value),
+                                        );
+                                      }
+                                    },
+                                  ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth < 850) {
+                          return ListView(
+                            padding: EdgeInsets.fromLTRB(
+                              tokens.spacing.medium,
+                              0,
+                              tokens.spacing.medium,
+                              tokens.spacing.medium,
+                            ),
+                            children: [
+                              SizedBox(
+                                height: filtered.isEmpty
+                                    ? 96
+                                    : (filtered.length * 104)
+                                          .clamp(104, 416)
+                                          .toDouble(),
+                                child: _CustomerList(
+                                  customers: filtered,
+                                  selectedCustomerId: _selectedCustomerId,
+                                  isArabic: isArabic,
+                                  onSelected: _selectCustomer,
+                                ),
+                              ),
+                              SizedBox(height: tokens.spacing.medium),
+                              if (selected != null)
+                                CustomerProfileCard(
+                                  customer: selected,
+                                  isArabic: isArabic,
+                                  onStatusSelected: (status) =>
+                                      _changeStatus(selected, status),
+                                )
+                              else if (detailState
+                                  is AsyncLoading<CustomerViewModel>)
+                                const Card(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  ),
+                                )
+                              else if (detailState
+                                  is AsyncFailure<CustomerViewModel>)
+                                Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: SalesNoticeBanner(
+                                      title: isArabic
+                                          ? 'تعذر تحميل تفاصيل العميل'
+                                          : 'Unable to load customer details',
+                                      tone: SalesStatusTone.danger,
+                                      message: _formatApiError(
+                                        detailState.error,
+                                        isArabic,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                _NoCustomerSelected(
+                                  isArabic: isArabic,
+                                  hasUnknownCustomerId:
+                                      widget.initialCustomerId != null &&
+                                      selected == null,
+                                ),
+                            ],
+                          );
+                        }
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            tokens.spacing.medium,
+                            0,
+                            tokens.spacing.medium,
+                            tokens.spacing.medium,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                width: 340,
+                                child: _CustomerList(
+                                  customers: filtered,
+                                  selectedCustomerId: _selectedCustomerId,
+                                  isArabic: isArabic,
+                                  onSelected: _selectCustomer,
+                                ),
+                              ),
+                              SizedBox(width: tokens.spacing.medium),
+                              Expanded(
+                                child:
+                                    detailState
+                                        is AsyncLoading<CustomerViewModel>
+                                    ? const Card(
+                                        child: Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                      )
+                                    : detailState
+                                          is AsyncFailure<CustomerViewModel>
+                                    ? Card(
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: SalesNoticeBanner(
+                                            title: isArabic
+                                                ? 'تعذر تحميل تفاصيل العميل'
+                                                : 'Unable to load customer details',
+                                            tone: SalesStatusTone.danger,
+                                            message: _formatApiError(
+                                              detailState.error,
+                                              isArabic,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : selected == null
+                                    ? _NoCustomerSelected(
+                                        isArabic: isArabic,
+                                        hasUnknownCustomerId:
+                                            widget.initialCustomerId != null,
+                                      )
+                                    : SingleChildScrollView(
+                                        child: CustomerProfileCard(
+                                          customer: selected,
+                                          isArabic: isArabic,
+                                          onStatusSelected: (status) =>
+                                              _changeStatus(selected, status),
+                                        ),
+                                      ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
+              if (_drawerOpen) ...[
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: () {},
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.35),
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: 0,
+                  bottom: 0,
+                  end: 0,
+                  child: CreateCustomerDrawer(
+                    nextSuggestedCode: 'CUST-${1043 + _customers.length}',
+                    isArabic: isArabic,
+                    onClose: () => setState(() => _drawerOpen = false),
+                    onSave: _addCustomer,
+                  ),
+                ),
+              ],
             ],
           ),
-          if (_drawerOpen) ...[
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () {},
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
-              ),
-            ),
-            PositionedDirectional(
-              top: 0,
-              bottom: 0,
-              end: 0,
-              child: CreateCustomerDrawer(
-                nextSuggestedCode:
-                    'CUST-${1043 + (_customers.length - widget.customers.length)}',
-                isArabic: isArabic,
-                onClose: () => setState(() => _drawerOpen = false),
-                onSave: _addCustomer,
-              ),
-            ),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
-
 }
 
 class _CustomerList extends StatelessWidget {
@@ -451,7 +683,9 @@ class _CustomerList extends StatelessWidget {
         child: Center(
           child: Padding(
             padding: EdgeInsets.all(tokens.spacing.large),
-            child: Text(isArabic ? 'لا توجد نتائج مطابقة' : 'No matching customers'),
+            child: Text(
+              isArabic ? 'لا توجد نتائج مطابقة' : 'No matching customers',
+            ),
           ),
         ),
       );
@@ -478,10 +712,17 @@ class _CustomerList extends StatelessWidget {
               children: [
                 Directionality(
                   textDirection: TextDirection.ltr,
-                  child: Text(customer.uuid, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    customer.uuid,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                _CustomerStatusBadge(status: customer.status, isArabic: isArabic),
+                _CustomerStatusBadge(
+                  status: customer.status,
+                  isArabic: isArabic,
+                ),
               ],
             ),
             onTap: () => onSelected(customer),
@@ -553,9 +794,9 @@ class _CustomerStatusBadge extends StatelessWidget {
         SizedBox(width: tokens.spacing.extraSmall),
         Text(
           _statusLabel(status, isArabic),
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: foreground,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: foreground),
         ),
       ],
     );
@@ -571,72 +812,16 @@ String _statusLabel(CustomerStatus status, bool isArabic) => switch (status) {
 String _filterLabel(CustomerStatusFilter filter, bool isArabic) =>
     switch (filter) {
       CustomerStatusFilter.all => isArabic ? 'الكل' : 'All statuses',
-      CustomerStatusFilter.active => _statusLabel(CustomerStatus.active, isArabic),
-      CustomerStatusFilter.suspended =>
-        _statusLabel(CustomerStatus.suspended, isArabic),
-      CustomerStatusFilter.blocked =>
-        _statusLabel(CustomerStatus.blocked, isArabic),
+      CustomerStatusFilter.active => _statusLabel(
+        CustomerStatus.active,
+        isArabic,
+      ),
+      CustomerStatusFilter.suspended => _statusLabel(
+        CustomerStatus.suspended,
+        isArabic,
+      ),
+      CustomerStatusFilter.blocked => _statusLabel(
+        CustomerStatus.blocked,
+        isArabic,
+      ),
     };
-
-const _sampleCustomers = <Customer>[
-  Customer(
-    uuid: 'c9a1f482-8e1b-4d21-9c20-000000001042',
-    code: 'CUST-1042',
-    name: 'Al-Nukhba Trading & Contracting Co.',
-    currency: 'YER',
-    paymentDays: 30,
-    status: CustomerStatus.active,
-    createdDate: '2026-08-14',
-    nameAr: 'شركة النخبة للتجارة والمقاولات',
-    nameEn: 'Al-Nukhba Trading & Contracting Co.',
-    addresses: [
-      CustomerAddress(
-        id: 'addr-1042',
-        address: 'Sanaa — South 60th St, Al-Nukhba Commercial Bldg',
-        addressAr: 'صنعاء — شارع الستين الجنوبي، مبنى النخبة التجاري',
-        addressEn: 'Sanaa — South 60th St, Al-Nukhba Commercial Bldg',
-        isBillingDefault: true,
-      ),
-    ],
-  ),
-  Customer(
-    uuid: 'b4d891c3-7a02-4be6-9201-000000001041',
-    code: 'CUST-1041',
-    name: 'Al-Ufuq Industrial Supplies Est.',
-    currency: 'SAR',
-    paymentDays: 45,
-    status: CustomerStatus.suspended,
-    createdDate: '2026-07-22',
-    nameAr: 'مؤسسة الأفق للتوريدات الصناعية',
-    nameEn: 'Al-Ufuq Industrial Supplies Est.',
-    addresses: [
-      CustomerAddress(
-        id: 'addr-1041',
-        address: 'Aden — Free Zone, Block 4',
-        addressAr: 'عدن — المنطقة الحرة، بلوك 4',
-        addressEn: 'Aden — Free Zone, Block 4',
-        isBillingDefault: true,
-      ),
-    ],
-  ),
-  Customer(
-    uuid: 'e7f210a4-5c39-4a72-b51d-000000001038',
-    code: 'CUST-1038',
-    name: 'Al-Sahel General Contracting Co.',
-    currency: 'YER',
-    paymentDays: 15,
-    status: CustomerStatus.blocked,
-    createdDate: '2026-06-09',
-    nameAr: 'شركة الساحل للمقاولات العامة',
-    nameEn: 'Al-Sahel General Contracting Co.',
-    addresses: [
-      CustomerAddress(
-        id: 'addr-1038',
-        address: 'Hodeidah — Main Port Street',
-        addressAr: 'الحديدة — شارع الميناء الرئيسي',
-        addressEn: 'Hodeidah — Main Port Street',
-        isBillingDefault: true,
-      ),
-    ],
-  ),
-];

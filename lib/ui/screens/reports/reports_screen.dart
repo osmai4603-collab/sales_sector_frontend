@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../application/features/features.dart';
+import '../../../core/di/injection.dart';
 import '../../../core/themes/design_tokens.dart';
 import '../../../core/widgets/sales_widgets.dart';
 import 'tabs/commercial_aging_tab.dart';
@@ -17,6 +19,7 @@ class ReportsScreen extends StatefulWidget {
     this.initialTo,
     this.initialPage = 1,
     this.initialPageSize = 50,
+    this.reportsController,
   });
 
   final ReportsTab initialTab;
@@ -24,6 +27,7 @@ class ReportsScreen extends StatefulWidget {
   final String? initialTo;
   final int initialPage;
   final int initialPageSize;
+  final ReportsController? reportsController;
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -33,6 +37,8 @@ class _ReportsScreenState extends State<ReportsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   late ReportsTab _selectedTab;
+  late final ReportsController _controller;
+  late final bool _ownsController;
 
   @override
   void initState() {
@@ -44,6 +50,9 @@ class _ReportsScreenState extends State<ReportsScreen>
       initialIndex: widget.initialTab.index,
     );
     _tabController.addListener(_onTabChanged);
+    _ownsController = widget.reportsController == null;
+    _controller = widget.reportsController ?? sl<ReportsController>();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSelectedTab());
   }
 
   @override
@@ -60,7 +69,33 @@ class _ReportsScreenState extends State<ReportsScreen>
   void dispose() {
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
+    if (_ownsController) _controller.close();
     super.dispose();
+  }
+
+  DateTime get _initialFrom =>
+      DateTime.tryParse(widget.initialFrom ?? '') ??
+      DateTime.now().subtract(const Duration(days: 30));
+
+  DateTime get _initialTo =>
+      DateTime.tryParse(widget.initialTo ?? '') ?? DateTime.now();
+
+  void _loadSelectedTab() {
+    if (!mounted) return;
+    switch (_selectedTab) {
+      case ReportsTab.summary:
+        _controller.loadSalesSummary(from: _initialFrom, to: _initialTo);
+        return;
+      case ReportsTab.backlog:
+        _controller.loadFulfillmentBacklog();
+        return;
+      case ReportsTab.aging:
+        _controller.loadCommercialAging(
+          page: widget.initialPage,
+          pageSize: widget.initialPageSize,
+        );
+        return;
+    }
   }
 
   void _onTabChanged() {
@@ -68,6 +103,7 @@ class _ReportsScreenState extends State<ReportsScreen>
     final tab = ReportsTab.values[_tabController.index];
     if (_selectedTab == tab) return;
     setState(() => _selectedTab = tab);
+    _loadSelectedTab();
     final uri = Uri(path: '/reports', queryParameters: {'tab': tab.name});
     context.go(uri.toString());
   }
@@ -115,7 +151,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                         spacing: tokens.spacing.small,
                         children: [
                           OutlinedButton.icon(
-                            onPressed: () => setState(() {}),
+                            onPressed: _loadSelectedTab,
                             icon: const Icon(Icons.refresh),
                             label: Text(isArabic ? 'تحديث يدوي' : 'Refresh'),
                           ),
@@ -179,11 +215,13 @@ class _ReportsScreenState extends State<ReportsScreen>
                       SalesSummaryTab(
                         initialFrom: widget.initialFrom,
                         initialTo: widget.initialTo,
+                        controller: _controller,
                       ),
-                      const FulfillmentBacklogTab(),
+                      FulfillmentBacklogTab(controller: _controller),
                       CommercialAgingTab(
                         initialPage: widget.initialPage,
                         initialPageSize: widget.initialPageSize,
+                        controller: _controller,
                       ),
                     ],
                   ),

@@ -14,7 +14,16 @@ abstract interface class QuotationsRepository {
     CreateQuotationRequest request, {
     RequestContext? context,
   });
+  Future<ApiResult<Quotation>> update(
+    String id,
+    CreateQuotationRequest request, {
+    RequestContext? context,
+  });
   Future<ApiResult<Quotation>> confirm(String id, {RequestContext? context});
+  Future<ApiResult<Quotation>> send(String id, {RequestContext? context});
+  Future<ApiResult<Quotation>> reject(String id, {RequestContext? context});
+  Future<ApiResult<Quotation>> cancel(String id, {RequestContext? context});
+  Future<ApiResult<Quotation>> convert(String id, {RequestContext? context});
 }
 
 class QuotationsRepositoryImpl implements QuotationsRepository {
@@ -46,6 +55,24 @@ class QuotationsRepositoryImpl implements QuotationsRepository {
     RequestContext? context,
   }) => _api.create(request, context: context);
   @override
+  Future<ApiResult<Quotation>> update(
+    String id,
+    CreateQuotationRequest request, {
+    RequestContext? context,
+  }) => _api.update(id, request, context: context);
+  @override
   Future<ApiResult<Quotation>> confirm(String id, {RequestContext? context}) =>
       _api.confirm(id, context: context);
+  @override
+  Future<ApiResult<Quotation>> send(String id, {RequestContext? context}) =>
+      _api.send(id, context: context);
+  @override
+  Future<ApiResult<Quotation>> reject(String id, {RequestContext? context}) =>
+      _api.reject(id, context: context);
+  @override
+  Future<ApiResult<Quotation>> cancel(String id, {RequestContext? context}) =>
+      _api.cancel(id, context: context);
+  @override
+  Future<ApiResult<Quotation>> convert(String id, {RequestContext? context}) =>
+      _api.convert(id, context: context);
 }

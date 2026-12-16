@@ -1,8 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sales_api/sales_api.dart';
+import 'package:sales_api/sales_api.dart' as api;
 
+import '../../../application/core/application_core.dart';
+import '../../../application/features/features.dart';
+import '../../../application/models/models.dart';
+import '../../../core/di/injection.dart';
 import '../../../core/themes/design_tokens.dart';
+import '../../../core/utils/currency_places.dart';
+import '../../../core/utils/decimal_money.dart';
 import '../../../core/widgets/sales_action_button.dart';
+import '../../../core/widgets/sales_notice_banner.dart';
 import '../../../core/widgets/sales_status_badge.dart';
 
 enum InvoiceCommercialStatus { draft, commercialPosted }
@@ -25,10 +35,10 @@ class InvoiceLine {
   final String sku;
   final String nameEn;
   final String nameAr;
-  final int quantity;
-  final double unitPrice;
-  final double taxAmount;
-  final double lineTotal;
+  final DecimalMoney quantity;
+  final DecimalMoney unitPrice;
+  final DecimalMoney taxAmount;
+  final DecimalMoney lineTotal;
 
   String name(bool isArabic) => isArabic ? nameAr : nameEn;
 }
@@ -45,16 +55,26 @@ class AdjustmentNote {
 
   final String noteNumber;
   final AdjustmentNoteType type;
-  final double amount;
+  final DecimalMoney amount;
   final String currency;
   final String reasonEn;
   final String reasonAr;
 
   String reason(bool isArabic) => isArabic ? reasonAr : reasonEn;
+
+  AdjustmentNote copyWithNumber(String noteNumber) => AdjustmentNote(
+    noteNumber: noteNumber,
+    type: type,
+    amount: amount,
+    currency: currency,
+    reasonEn: reasonEn,
+    reasonAr: reasonAr,
+  );
 }
 
 class SalesInvoice {
   const SalesInvoice({
+    this.id = '',
     required this.invoiceNumber,
     required this.orderNumber,
     required this.customerNameEn,
@@ -71,6 +91,7 @@ class SalesInvoice {
     required this.notes,
   });
 
+  final String id;
   final String invoiceNumber;
   final String orderNumber;
   final String customerNameEn;
@@ -78,9 +99,9 @@ class SalesInvoice {
   final String createdBy;
   final InvoiceCommercialStatus commercialStatus;
   final InvoiceAccountingStatus accountingStatus;
-  final double subtotal;
-  final double taxTotal;
-  final double grandTotal;
+  final DecimalMoney subtotal;
+  final DecimalMoney taxTotal;
+  final DecimalMoney grandTotal;
   final String currency;
   final String issueDate;
   final List<InvoiceLine> lines;
@@ -89,12 +110,15 @@ class SalesInvoice {
   String customerName(bool isArabic) =>
       isArabic ? customerNameAr : customerNameEn;
 
-  double get creditedAmount => notes
+  DecimalMoney get creditedAmount => notes
       .where((note) => note.type == AdjustmentNoteType.creditNote)
-      .fold(0, (total, note) => total + note.amount);
+      .fold(
+        DecimalMoney.zero(places: CurrencyPlaces.placesFor(currency)),
+        (total, note) => total + note.amount,
+      );
 
-  double get remainingCreditAmount =>
-      (grandTotal - creditedAmount).clamp(0, grandTotal).toDouble();
+  DecimalMoney get remainingCreditAmount =>
+      (grandTotal - creditedAmount).maxZero();
 
   bool canApproveAndPost(String currentUserId) =>
       commercialStatus == InvoiceCommercialStatus.draft &&
@@ -105,6 +129,7 @@ class SalesInvoice {
     InvoiceAccountingStatus? accountingStatus,
     List<AdjustmentNote>? notes,
   }) => SalesInvoice(
+    id: id,
     invoiceNumber: invoiceNumber,
     orderNumber: orderNumber,
     customerNameEn: customerNameEn,
@@ -121,104 +146,6 @@ class SalesInvoice {
     notes: notes ?? this.notes,
   );
 
-  static List<SalesInvoice> samples() => [
-    SalesInvoice(
-      invoiceNumber: 'INV-2026-00312',
-      orderNumber: 'SO-2026-00181',
-      customerNameEn: 'Al-Ufuq Industrial Supplies Est.',
-      customerNameAr: 'مؤسسة الأفق للتوريدات الصناعية',
-      createdBy: 'user-01',
-      commercialStatus: InvoiceCommercialStatus.commercialPosted,
-      accountingStatus: InvoiceAccountingStatus.pending,
-      subtotal: 42000,
-      taxTotal: 6200,
-      grandTotal: 48200,
-      currency: 'SAR',
-      issueDate: '2026-12-09',
-      lines: const [
-        InvoiceLine(
-          sku: 'SKU-1042',
-          nameEn: 'Standard Industrial Controller',
-          nameAr: 'وحدة تحكم صناعية قياسية',
-          quantity: 6,
-          unitPrice: 5000,
-          taxAmount: 4500,
-          lineTotal: 34500,
-        ),
-        InvoiceLine(
-          sku: 'SKU-3018',
-          nameEn: 'Three-Phase Circuit Breaker',
-          nameAr: 'قاطع كهربائي ثلاثي الطور',
-          quantity: 12,
-          unitPrice: 1000,
-          taxAmount: 1700,
-          lineTotal: 13700,
-        ),
-      ],
-      notes: const [
-        AdjustmentNote(
-          noteNumber: 'CN-2026-00041',
-          type: AdjustmentNoteType.creditNote,
-          amount: 2400,
-          currency: 'SAR',
-          reasonEn: 'Received quantity variance adjustment',
-          reasonAr: 'تسوية فرق كمية مستلمة',
-        ),
-      ],
-    ),
-    SalesInvoice(
-      invoiceNumber: 'INV-2026-00315',
-      orderNumber: 'SO-2026-00184',
-      customerNameEn: 'Al-Nukhba Trading & Contracting Co.',
-      customerNameAr: 'شركة النخبة للتجارة والمقاولات',
-      createdBy: 'user-02',
-      commercialStatus: InvoiceCommercialStatus.draft,
-      accountingStatus: InvoiceAccountingStatus.pending,
-      subtotal: 115000,
-      taxTotal: 5550,
-      grandTotal: 120550,
-      currency: 'YER',
-      issueDate: '2026-12-10',
-      lines: const [
-        InvoiceLine(
-          sku: 'SKU-1042',
-          nameEn: 'Standard Industrial Controller',
-          nameAr: 'وحدة تحكم صناعية قياسية',
-          quantity: 2,
-          unitPrice: 45000,
-          taxAmount: 4500,
-          lineTotal: 94500,
-        ),
-      ],
-      notes: const [],
-    ),
-    SalesInvoice(
-      invoiceNumber: 'INV-2026-00298',
-      orderNumber: 'SO-2026-00168',
-      customerNameEn: 'Rowad Energy & Services Co.',
-      customerNameAr: 'شركة رواد الطاقة والخدمات',
-      createdBy: 'user-03',
-      commercialStatus: InvoiceCommercialStatus.commercialPosted,
-      accountingStatus: InvoiceAccountingStatus.reconciliationRequired,
-      subtotal: 80000,
-      taxTotal: 4000,
-      grandTotal: 84000,
-      currency: 'YER',
-      issueDate: '2026-12-04',
-      lines: const [
-        InvoiceLine(
-          sku: 'SKU-5012',
-          nameEn: 'Main Electrical Distribution Panel',
-          nameAr: 'لوحة توزيع كهربائية رئيسية',
-          quantity: 1,
-          unitPrice: 80000,
-          taxAmount: 4000,
-          lineTotal: 84000,
-        ),
-      ],
-      notes: const [],
-    ),
-  ];
 }
 
 class InvoicingScreen extends StatefulWidget {
@@ -229,6 +156,7 @@ class InvoicingScreen extends StatefulWidget {
     this.onApproveAndPost,
     this.onNoteIssued,
     this.onNewDraft,
+    this.invoicingController,
   });
 
   final List<SalesInvoice>? invoices;
@@ -236,6 +164,7 @@ class InvoicingScreen extends StatefulWidget {
   final ValueChanged<SalesInvoice>? onApproveAndPost;
   final ValueChanged<AdjustmentNote>? onNoteIssued;
   final ValueChanged<SalesInvoice>? onNewDraft;
+  final InvoicingController? invoicingController;
 
   @override
   State<InvoicingScreen> createState() => _InvoicingScreenState();
@@ -243,6 +172,8 @@ class InvoicingScreen extends StatefulWidget {
 
 class _InvoicingScreenState extends State<InvoicingScreen> {
   late List<SalesInvoice> _invoices;
+  InvoicingController? _controller;
+  bool _ownsController = false;
   int _selectedIndex = 0;
   bool _isPosting = false;
 
@@ -253,7 +184,22 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
   @override
   void initState() {
     super.initState();
-    _invoices = List.of(widget.invoices ?? SalesInvoice.samples());
+    if (widget.invoices == null) {
+      _ownsController = widget.invoicingController == null;
+      _controller = widget.invoicingController ?? sl<InvoicingController>();
+    } else {
+      _controller = widget.invoicingController;
+    }
+    _invoices = List.of(widget.invoices ?? const []);
+    if (widget.invoices == null) {
+      _controller!.load();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) _controller?.close();
+    super.dispose();
   }
 
   @override
@@ -271,8 +217,73 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
     }
   }
 
+  String _formatApiError(ApiError error) {
+    final code = error.code?.toString();
+    final status = error.statusCode;
+    final prefix = status != null || (code != null && code.isNotEmpty)
+        ? '${status ?? ''}${status != null && code != null ? ' ' : ''}${code ?? ''}'
+        : '';
+    return [
+      if (prefix.trim().isNotEmpty) prefix.trim(),
+      error.message,
+      if (error.correlationId != null && error.correlationId!.isNotEmpty)
+        '${_isArabic ? 'معرّف الارتباط' : 'Correlation ID'}: ${error.correlationId}',
+    ].join(' ');
+  }
+
+  SalesInvoice _fromViewModel(SalesInvoiceViewModel invoice) {
+    final places = CurrencyPlaces.placesFor(invoice.currency);
+    InvoiceCommercialStatus commercialStatus =
+        InvoiceCommercialStatus.draft;
+    if (invoice.commercialStatus == CommercialStatus.commercialPosted ||
+        invoice.commercialStatus == CommercialStatus.approved) {
+      commercialStatus = InvoiceCommercialStatus.commercialPosted;
+    }
+    final accountingStatus = switch (invoice.accountingStatus) {
+      AccountingStatus.posted => InvoiceAccountingStatus.posted,
+      AccountingStatus.reconciliationRequired =>
+        InvoiceAccountingStatus.reconciliationRequired,
+      _ => InvoiceAccountingStatus.pending,
+    };
+    return SalesInvoice(
+      id: invoice.id,
+      invoiceNumber: invoice.invoiceNumber?.isNotEmpty == true
+          ? invoice.invoiceNumber!
+          : invoice.id,
+      orderNumber: invoice.orderId,
+      customerNameEn: invoice.customerId,
+      customerNameAr: invoice.customerId,
+      createdBy: invoice.createdBy,
+      commercialStatus: commercialStatus,
+      accountingStatus: accountingStatus,
+      subtotal: invoice.subtotal.roundToPlaces(places),
+      taxTotal: invoice.taxTotal.roundToPlaces(places),
+      grandTotal: invoice.total.roundToPlaces(places),
+      currency: invoice.currency,
+      issueDate: '',
+      lines: invoice.lines
+          .map(
+            (line) => InvoiceLine(
+              sku: line.productId,
+              nameEn: line.productId,
+              nameAr: line.productId,
+              quantity: line.quantity,
+              unitPrice: line.unitPrice.roundToPlaces(places),
+              taxAmount: line.tax.roundToPlaces(places),
+              lineTotal: line.netAmount.roundToPlaces(places),
+            ),
+          )
+          .toList(growable: false),
+      notes: const [],
+    );
+  }
+
+  String? _findControllerInvoiceId(SalesInvoice invoice) =>
+      invoice.id.isEmpty ? null : invoice.id;
+
   void _newDraft() {
     final number = 'INV-DRAFT-${_invoices.length + 1}';
+    final places = 2;
     final draft = SalesInvoice(
       invoiceNumber: number,
       orderNumber: 'SO-2026-00184',
@@ -281,9 +292,9 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
       createdBy: widget.currentUserId,
       commercialStatus: InvoiceCommercialStatus.draft,
       accountingStatus: InvoiceAccountingStatus.pending,
-      subtotal: 0,
-      taxTotal: 0,
-      grandTotal: 0,
+      subtotal: DecimalMoney.zero(places: places),
+      taxTotal: DecimalMoney.zero(places: places),
+      grandTotal: DecimalMoney.zero(places: places),
       currency: 'YER',
       issueDate: DateTime.now().toIso8601String().substring(0, 10),
       lines: const [],
@@ -294,14 +305,54 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
       _selectedIndex = _invoices.length - 1;
     });
     widget.onNewDraft?.call(draft);
+    if (widget.invoicingController != null) {
+      _createDraft(draft);
+    }
+  }
+
+  Future<void> _createDraft(SalesInvoice invoice) async {
+    final places = CurrencyPlaces.placesFor(invoice.currency);
+    final viewModel = SalesInvoiceViewModel(
+      id: '',
+      customerId: '',
+      orderId: invoice.orderNumber,
+      invoiceNumber: invoice.invoiceNumber,
+      currency: invoice.currency,
+      commercialStatus: CommercialStatus.draft,
+      accountingStatus: AccountingStatus.pending,
+      subtotal: invoice.subtotal.roundToPlaces(places),
+      discountTotal: DecimalMoney.zero(places: places),
+      taxTotal: invoice.taxTotal.roundToPlaces(places),
+      total: invoice.grandTotal.roundToPlaces(places),
+      lines: const [],
+      createdBy: widget.currentUserId,
+    );
+    await _controller!.create(invoice: viewModel, policy: 'delivered');
   }
 
   Future<void> _approveAndPost() async {
     final invoice = _invoice;
     if (_isPosting || !invoice.canApproveAndPost(widget.currentUserId)) return;
     setState(() => _isPosting = true);
-    await Future<void>.delayed(Duration.zero);
-    if (!mounted) return;
+    if (widget.invoicingController != null &&
+        _findControllerInvoiceId(invoice) != null) {
+      final id = _findControllerInvoiceId(invoice)!;
+      final result = await _controller!.approve(id, widget.currentUserId);
+      if (!mounted) return;
+      setState(() => _isPosting = false);
+      if (result is CommandSuccess<SalesInvoiceViewModel>) {
+        final updated = _fromViewModel(result.result);
+        setState(() {
+          _invoices[_selectedIndex] = updated;
+        });
+        widget.onApproveAndPost?.call(updated);
+      } else if (result is CommandFailure<SalesInvoiceViewModel>) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_formatApiError(result.error))),
+        );
+      }
+      return;
+    }
     final updated = invoice.copyWith(
       commercialStatus: InvoiceCommercialStatus.commercialPosted,
       accountingStatus: InvoiceAccountingStatus.pending,
@@ -325,10 +376,13 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
   Future<void> _issueNote(AdjustmentNoteType type) async {
     final invoice = _invoice;
     final isCredit = type == AdjustmentNoteType.creditNote;
-    final maximum = isCredit ? invoice.remainingCreditAmount : double.infinity;
+    final places = CurrencyPlaces.placesFor(invoice.currency);
+    final maximum = isCredit
+        ? invoice.remainingCreditAmount
+        : DecimalMoney.zero(places: places);
     var amountText = isCredit ? '1200' : '850';
     final formKey = GlobalKey<FormState>();
-    final amount = await showDialog<double>(
+    final amount = await showDialog<DecimalMoney>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
@@ -354,13 +408,18 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
                   : null,
             ),
             validator: (value) {
-              final parsed = double.tryParse(value?.trim() ?? '');
-              if (parsed == null || parsed <= 0) {
+              DecimalMoney? parsed;
+              try {
+                parsed = DecimalMoney.parse(value?.trim() ?? '', places: places);
+              } catch (_) {
+                parsed = null;
+              }
+              if (parsed == null || parsed.isNegative || parsed.isZero) {
                 return _isArabic
                     ? 'أدخل مبلغًا أكبر من صفر.'
                     : 'Enter an amount greater than zero.';
               }
-              if (isCredit && parsed > maximum) {
+              if (isCredit && maximum < parsed) {
                 return _isArabic
                     ? 'لا يمكن أن يتجاوز الإشعار الدائن إجمالي الفاتورة المتبقي.'
                     : 'Credit notes cannot exceed the remaining invoice total.';
@@ -378,7 +437,10 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
             key: const ValueKey('confirm-note-issue'),
             onPressed: () {
               if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(dialogContext, double.parse(amountText));
+                Navigator.pop(
+                  dialogContext,
+                  DecimalMoney.parse(amountText, places: places),
+                );
               }
             },
             child: Text(_isArabic ? 'إصدار' : 'Issue'),
@@ -399,6 +461,88 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
           : 'Additional shipping and handling fee',
       reasonAr: isCredit ? 'تسوية خصم إضافي معتمد' : 'رسوم شحن ومناولة إضافية',
     );
+    if (widget.invoicingController != null && invoice.id.isNotEmpty) {
+      if (isCredit) {
+        final request = api.CreateCreditNoteRequest(
+          creditNote: api.CreditNote(
+            customerId: '',
+            originalInvoiceId: invoice.id,
+            currency: invoice.currency,
+            creditNoteNumber: '',
+            total: amount.toPlainString(),
+            lines: const [],
+          ),
+          original: api.SalesInvoice(
+            id: invoice.id,
+            customerId: '',
+            orderId: invoice.orderNumber,
+            invoiceNumber: invoice.invoiceNumber,
+            currency: invoice.currency,
+            subtotal: invoice.subtotal.toPlainString(),
+            discountTotal: '0',
+            taxTotal: invoice.taxTotal.toPlainString(),
+            total: invoice.grandTotal.toPlainString(),
+            lines: const [],
+          ),
+        );
+        final result = await _controller!.issueCreditNote(request);
+        if (!mounted) return;
+        if (result is! CommandSuccess<CreditNote>) {
+          if (result is CommandFailure<CreditNote>) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(_formatApiError(result.error))),
+            );
+          }
+          return;
+        }
+        final serverNote = result.result;
+        if (serverNote.creditNoteNumber.isNotEmpty) {
+          final serverNoteModel = note.copyWithNumber(serverNote.creditNoteNumber);
+          setState(() {
+            _invoices[_selectedIndex] = _invoice.copyWith(
+              notes: [..._invoice.notes, serverNoteModel],
+            );
+          });
+        } else {
+          setState(() {
+            _invoices[_selectedIndex] = _invoice.copyWith(
+              notes: [..._invoice.notes, note],
+            );
+          });
+        }
+      } else {
+        final result = await _controller!.issueDebitNote(
+          api.DebitNote(
+            customerId: '',
+            originalInvoiceId: invoice.id,
+            currency: invoice.currency,
+            debitNoteNumber: '',
+            total: amount.toPlainString(),
+            lines: const [],
+          ),
+        );
+        if (!mounted) return;
+        if (result is! CommandSuccess<DebitNote>) {
+          if (result is CommandFailure<DebitNote>) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(_formatApiError(result.error))),
+            );
+          }
+          return;
+        }
+        final serverNote = result.result;
+        final serverNoteModel = serverNote.debitNoteNumber.isNotEmpty
+            ? note.copyWithNumber(serverNote.debitNoteNumber)
+            : note;
+        setState(() {
+          _invoices[_selectedIndex] = _invoice.copyWith(
+            notes: [..._invoice.notes, serverNoteModel],
+          );
+        });
+      }
+      widget.onNoteIssued?.call(note);
+      return;
+    }
     setState(() {
       _invoices[_selectedIndex] = _invoice.copyWith(
         notes: [..._invoice.notes, note],
@@ -411,6 +555,61 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
   Widget build(BuildContext context) {
     final tokens = SalesThemeTokens.of(context);
     final isWide = MediaQuery.sizeOf(context).width >= 960;
+    if (widget.invoices == null) {
+      return BlocBuilder<InvoicingController, PagedState<SalesInvoiceViewModel>>(
+        bloc: _controller!,
+        builder: (context, state) {
+          if (state is PagedLoadingFirstPage<SalesInvoiceViewModel>) {
+            return const SafeArea(
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (state is PagedFailure<SalesInvoiceViewModel>) {
+            return SafeArea(
+              child: Center(
+                child: SalesNoticeBanner(
+                  title: _isArabic ? 'تعذر تحميل الفواتير' : 'Unable to load invoices',
+                  message: _formatApiError(state.error),
+                  tone: SalesStatusTone.danger,
+                ),
+              ),
+            );
+          }
+          if (state is PagedEmpty<SalesInvoiceViewModel>) {
+            return SafeArea(
+              child: Center(
+                child: Text(_isArabic ? 'لا توجد فواتير.' : 'No invoices found'),
+              ),
+            );
+          }
+          if (state is PagedSuccess<SalesInvoiceViewModel>) {
+            _invoices = state.items.map(_fromViewModel).toList(growable: false);
+            if (_selectedIndex >= _invoices.length) {
+              _selectedIndex = _invoices.isEmpty ? 0 : _invoices.length - 1;
+            }
+          }
+          if (_invoices.isEmpty) {
+            return SafeArea(
+              child: Center(
+                child: Text(_isArabic ? 'لا توجد فواتير.' : 'No invoices found'),
+              ),
+            );
+          }
+          return _buildInvoiceContent(tokens, isWide);
+        },
+      );
+    }
+    if (_invoices.isEmpty) {
+      return SafeArea(
+        child: Center(
+          child: Text(_isArabic ? 'لا توجد فواتير.' : 'No invoices found'),
+        ),
+      );
+    }
+    return _buildInvoiceContent(tokens, isWide);
+  }
+
+  Widget _buildInvoiceContent(SalesThemeTokens tokens, bool isWide) {
     return SafeArea(
       child: Align(
         alignment: Alignment.topCenter,
@@ -833,7 +1032,7 @@ class _MetricRow extends StatelessWidget {
   });
 
   final String label;
-  final double value;
+  final DecimalMoney value;
   final String currency;
   final bool bold;
 
@@ -925,7 +1124,8 @@ class _InvoiceActions extends StatelessWidget {
               label: isArabic ? 'إصدار إشعار دائن' : 'Issue Credit Note',
               icon: Icons.remove_circle_outline,
               tone: SalesButtonTone.secondary,
-              onPressed: invoice.remainingCreditAmount > 0
+              onPressed: !invoice.remainingCreditAmount.isZero &&
+                      !invoice.remainingCreditAmount.isNegative
                   ? onCreditNote
                   : null,
               disabledReason: isArabic
@@ -974,14 +1174,17 @@ class _InvoiceLinks extends StatelessWidget {
   );
 }
 
-String _formatMoney(double value, String currency) {
-  final decimals = currency == 'YER' ? 3 : 2;
-  final parts = value.toStringAsFixed(decimals).split('.');
-  final digits = parts.first;
+String _formatMoney(DecimalMoney value, String currency) {
+  final places = CurrencyPlaces.placesFor(currency);
+  final formatted = value.roundToPlaces(places).toPlainString();
+  final parts = formatted.split('.');
+  final isNegative = parts.first.startsWith('-');
+  var digits = parts.first.replaceFirst('-', '');
   final buffer = StringBuffer();
   for (var index = 0; index < digits.length; index++) {
     if (index > 0 && (digits.length - index) % 3 == 0) buffer.write(',');
     buffer.write(digits[index]);
   }
-  return '$buffer.${parts.last}';
+  final fraction = parts.length > 1 ? '.${parts.last}' : '';
+  return '${isNegative ? '-' : ''}$buffer$fraction';
 }

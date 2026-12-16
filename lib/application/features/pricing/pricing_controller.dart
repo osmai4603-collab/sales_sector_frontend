@@ -36,4 +36,8 @@ class PricingController
   Future<AsyncViewState<PricingBreakdownViewModel>> calculate(
     PricingRequestViewModel input,
   ) => quote(input);
+
+  void reset() {
+    emit(const AsyncInitial<PricingBreakdownViewModel>());
+  }
 }

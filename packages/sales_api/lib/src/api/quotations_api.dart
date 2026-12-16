@@ -58,4 +58,49 @@ class QuotationsApi {
       fromJson: Quotation.fromJson,
     );
   }
+
+  Future<ApiResult<Quotation>> update(
+    String id,
+    CreateQuotationRequest request, {
+    RequestContext? context,
+  }) {
+    return _api.put<Quotation>(
+      endpoint: SalesApiPaths.quotation(id),
+      data: request.toJson(),
+      headers: commandHeaders(context),
+      fromJson: Quotation.fromJson,
+    );
+  }
+
+  Future<ApiResult<Quotation>> send(String id, {RequestContext? context}) {
+    return _api.post<Quotation>(
+      endpoint: SalesApiPaths.sendQuotation(id),
+      headers: commandHeaders(context),
+      fromJson: Quotation.fromJson,
+    );
+  }
+
+  Future<ApiResult<Quotation>> reject(String id, {RequestContext? context}) {
+    return _api.post<Quotation>(
+      endpoint: SalesApiPaths.rejectQuotation(id),
+      headers: commandHeaders(context),
+      fromJson: Quotation.fromJson,
+    );
+  }
+
+  Future<ApiResult<Quotation>> cancel(String id, {RequestContext? context}) {
+    return _api.post<Quotation>(
+      endpoint: SalesApiPaths.cancelQuotation(id),
+      headers: commandHeaders(context),
+      fromJson: Quotation.fromJson,
+    );
+  }
+
+  Future<ApiResult<Quotation>> convert(String id, {RequestContext? context}) {
+    return _api.post<Quotation>(
+      endpoint: SalesApiPaths.convertQuotation(id),
+      headers: commandHeaders(context),
+      fromJson: Quotation.fromJson,
+    );
+  }
 }

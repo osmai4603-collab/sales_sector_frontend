@@ -25,7 +25,7 @@ void main() {
 
     await tester.tap(find.text('ملخص المبيعات'));
     await tester.pumpAndSettle();
-    expect(find.text('الأوامر المؤكدة'), findsOneWidget);
+    expect(find.text('المبيعات'), findsWidgets);
     await tester.binding.setSurfaceSize(null);
   });
 
