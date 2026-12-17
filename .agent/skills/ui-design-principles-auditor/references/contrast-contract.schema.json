@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://local.agent.skills/ui-design-principles-auditor/contrast-contract.schema.json",
-  "title": "UI Design Principles Auditor <-> Color Contrast Auditor I/O Contract (v2.9.0)",
+  "title": "UI Design Principles Auditor <-> Color Contrast Auditor I/O Contract (v2.9.2)",
   "oneOf": [
     { "$ref": "#/$defs/RequestEnvelope" },
     { "$ref": "#/$defs/ContractRecord" }
@@ -66,7 +66,11 @@
               "required": ["gradient_type", "stops"],
               "additionalProperties": false,
               "properties": {
-                "gradient_type": { "type": "string", "enum": ["linear", "radial", "sweep"] },
+                "gradient_type": {
+                  "type": "string",
+                  "enum": ["linear", "radial", "sweep"],
+                  "description": "linear is evaluated via 1D stop interpolation within text_bounding_box; radial and sweep require 2D geometry and return E_GRADIENT_UNBOUNDED for E3+E4 pixel verification."
+                },
                 "stops": {
                   "type": "array",
                   "minItems": 2,
@@ -126,7 +130,9 @@
               "enum": ["web", "flutter", "android", "ios", "macos"]
             },
             "is_bold": { "type": ["boolean", "null"] },
-            "is_large_text": { "type": ["boolean", "null"] }
+            "is_large_text": { "type": ["boolean", "null"] },
+            "density_scale": { "type": ["number", "null"], "minimum": 0.1, "maximum": 8.0 },
+            "text_scale_factor": { "type": ["number", "null"], "minimum": 0.5, "maximum": 4.0 }
           }
         }
       }

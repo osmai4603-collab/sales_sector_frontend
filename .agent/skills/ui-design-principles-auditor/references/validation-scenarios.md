@@ -72,6 +72,7 @@
 | `RUN-002` | `2.9.0` | **Web (`HTML/CSS` — Chrome 156 `E1 + E3 + E4`):** `LTR (en)` | 2 | 0 | 0 | 1 | 0 | `100%` | `100%` | `0%` | `18/18 (100%)` | `3/3 (100%)` | `Passed Acceptance Thresholds (Independent GT)` |
 | `RUN-002` | `2.9.0` | **Flutter Web (`RTL` & `LTR`)** | — | — | — | — | — | — | — | — | — | — | `Blocked (Flutter SDK Unavailable in Environment)` |
 | `RUN-003` | `2.9.0` | **Flutter Native / Android / Apple (`iOS/iPadOS`, `macOS`) — Runtime (`E3`)** | — | — | — | — | — | — | — | — | — | — | `Blocked (Flutter SDK & Emulators Unavailable)` |
+| `RUN-004` | `2.9.2` | **Independent Tooling (`test_skill_tools.py`: `26/26` Unit+E2E + `3/3` Integration) — UI Benchmark (`Web / Flutter`)** | — | — | — | — | — | — | — | — | — | — | `Tooling Verified (29/29); Independent UI Benchmark Pending Execution` |
 
 ### 4.1 تفصيل نتائج `RUN-001` (`v2.2.0`) حسب فئة العيوب (مقاييس مستقلة)
 

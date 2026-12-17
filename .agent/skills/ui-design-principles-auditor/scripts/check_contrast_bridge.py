@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bridge between ui-design-principles-auditor and color-contrast-auditor (v2.9.0).
+"""Bridge between ui-design-principles-auditor and color-contrast-auditor (v2.9.2).
 
 Loads references/contrast-contract.schema.json, validates RequestEnvelope /
 ContractRecord against JSON Schema + Business Rules, normalizes RGBA/ARGB,
@@ -114,9 +114,49 @@ def validate_against_schema(
     return errors
 
 
+def _is_large_from_font_metrics(
+    font_size: Any, unit: Any, is_bold: bool
+) -> Optional[bool]:
+    """Compute WCAG large-text status from measurable font metrics, or None if unavailable."""
+    if font_size is None or unit is None:
+        return None
+    if unit == "pt":
+        css_px = float(font_size) * (4.0 / 3.0)
+    elif unit in ("px", "dp", "sp"):
+        css_px = float(font_size)
+    else:
+        return None
+    return (css_px >= (14.0 * 4.0 / 3.0) - 1e-9) if is_bold else (css_px >= 24.0 - 1e-9)
+
+
+def validate_request_consistency(req: Dict[str, Any]) -> List[str]:
+    """Ensure element_role and typography.is_large_text do not contradict measurable font metrics."""
+    errors: List[str] = []
+    typo = req.get("typography") or {}
+    size = typo.get("font_size")
+    unit = typo.get("unit")
+    is_bold = bool(typo.get("is_bold"))
+    measured = _is_large_from_font_metrics(size, unit, is_bold)
+    if measured is None:
+        return errors
+
+    role = req.get("element_role")
+    if role == "large_text" and not measured:
+        errors.append(
+            f"BusinessRule: element_role='large_text' contradicts measurable typography "
+            f"({size}{unit}, is_bold={is_bold})."
+        )
+    if typo.get("is_large_text") is not None and bool(typo["is_large_text"]) != measured:
+        errors.append(
+            f"BusinessRule: typography.is_large_text={bool(typo['is_large_text'])} contradicts "
+            f"measurable typography ({size}{unit}, is_bold={is_bold})."
+        )
+    return errors
+
+
 def validate_response_business_rules(req: Dict[str, Any], resp: Dict[str, Any]) -> List[str]:
     """Enforce logical consistency across response fields and request role."""
-    errors: List[str] = []
+    errors: List[str] = validate_request_consistency(req)
     status = resp.get("status")
     ratio = resp.get("contrast_ratio")
     err_code = resp.get("error_code")
@@ -133,16 +173,35 @@ def validate_response_business_rules(req: Dict[str, Any], resp: Dict[str, Any]) 
         if sc_143 != "not_applicable" or sc_1411 != "not_applicable":
             errors.append("BusinessRule: status='error' must mark all success_criteria as 'not_applicable'.")
     elif status in ("pass", "fail"):
-        if ratio is None:
+        if not isinstance(ratio, (int, float)) or isinstance(ratio, bool):
             errors.append(f"BusinessRule: status='{status}' must provide a numeric contrast_ratio.")
+        else:
+            ratio = float(ratio)
+            if ratio < 1.0 or ratio > 21.0:
+                errors.append("BusinessRule: contrast_ratio must be between 1.0 and 21.0.")
         if err_code is not None:
             errors.append(f"BusinessRule: status='{status}' must have error_code=null.")
         if role in ("normal_text", "large_text"):
+            if isinstance(ratio, (int, float)) and not isinstance(ratio, bool):
+                threshold = 3.0 if is_wcag_large_text(req) else 4.5
+                calculated_status = "pass" if float(ratio) >= threshold else "fail"
+                if status != calculated_status:
+                    errors.append(
+                        f"BusinessRule: status='{status}' contradicts contrast_ratio={float(ratio):g}; "
+                        f"expected '{calculated_status}' with threshold {threshold:g}:1."
+                    )
             if sc_143 != status or sc_1411 != "not_applicable":
                 errors.append(
                     f"BusinessRule: role='{role}' with status='{status}' requires SC_1_4_3='{status}' and SC_1_4_11='not_applicable'."
                 )
         elif role in ("ui_component", "graphical_object"):
+            if isinstance(ratio, (int, float)) and not isinstance(ratio, bool):
+                calculated_status = "pass" if float(ratio) >= 3.0 else "fail"
+                if status != calculated_status:
+                    errors.append(
+                        f"BusinessRule: status='{status}' contradicts contrast_ratio={float(ratio):g}; "
+                        f"expected '{calculated_status}' with threshold 3:1."
+                    )
             if sc_1411 != status or sc_143 != "not_applicable":
                 errors.append(
                     f"BusinessRule: role='{role}' with status='{status}' requires SC_1_4_11='{status}' and SC_1_4_3='not_applicable'."
@@ -188,31 +247,28 @@ def rgba_to_argb_hex(rgba: Tuple[int, int, int, float]) -> str:
 
 
 def is_wcag_large_text(req: Dict[str, Any]) -> bool:
-    """Determine WCAG 2.2 / WCAG2ICT large text by converting units to CSS px equivalents.
+    """Classify the platform's rendered base font size without applying user scaling.
 
-    - 1 pt = 4/3 CSS px  -> 18 pt = 24 CSS px (normal), 14 pt = 18.67 CSS px (bold).
-    - dp / sp map 1:1 to baseline density-independent CSS px -> 24 dp/sp (normal), 18.67 dp/sp (bold).
+    WCAG large-text thresholds apply to the text as presented before platform
+    user-preference scaling.  Thus dp/sp are baseline density-independent
+    units, pt uses 4/3 CSS px, and optional user-scale fields are informational
+    only and must not change the WCAG threshold classification.
+
+    When measurable font_size and unit are present, they take precedence over
+    caller-supplied role/flag overrides.
     """
+    typo = req.get("typography") or {}
+    measured = _is_large_from_font_metrics(
+        typo.get("font_size"), typo.get("unit"), bool(typo.get("is_bold"))
+    )
+    if measured is not None:
+        return measured
+
     if req.get("element_role") == "large_text":
         return True
-    typo = req.get("typography") or {}
     if typo.get("is_large_text") is not None:
         return bool(typo["is_large_text"])
-
-    size = typo.get("font_size")
-    unit = typo.get("unit")
-    is_bold = bool(typo.get("is_bold"))
-    if size is None or unit is None:
-        return False
-
-    if unit == "pt":
-        css_px = float(size) * (4.0 / 3.0)
-    elif unit in ("px", "dp", "sp"):
-        css_px = float(size)
-    else:
-        return False
-
-    return (css_px >= (14.0 * 4.0 / 3.0) - 1e-9) if is_bold else (css_px >= 24.0)
+    return False
 
 
 def _linearize(c8: float) -> float:
@@ -230,34 +286,118 @@ def _approx_contrast_ratio(fg_rgba: Tuple[int, int, int, float], bg_rgb: Tuple[f
     return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
 
 
+def _point_on_any_rgb_segment(
+    pt: Tuple[float, float, float],
+    segments: List[Tuple[Tuple[float, float, float], Tuple[float, float, float]]],
+    tol: float = 1.5,
+) -> bool:
+    """Return True if pt lies within `tol` Euclidean RGB units of any segment [a, b]."""
+    tol_sq = tol * tol
+    for a, b in segments:
+        dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        len_sq = dx * dx + dy * dy + dz * dz
+        if len_sq <= 1e-9:
+            t = 0.0
+        else:
+            t = ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy + (pt[2] - a[2]) * dz) / len_sq
+            t = max(0.0, min(1.0, t))
+        px = a[0] + t * dx
+        py = a[1] + t * dy
+        pz = a[2] + t * dz
+        dist_sq = (pt[0] - px) ** 2 + (pt[1] - py) ** 2 + (pt[2] - pz) ** 2
+        if dist_sq <= tol_sq:
+            return True
+    return False
+
+
 def _resolve_gradient_worst_color(
     spec: Dict[str, Any], fg_hex: str, display_context: str
 ) -> Tuple[Optional[str], Optional[str]]:
+    if spec.get("gradient_type") != "linear":
+        # Radial and sweep gradients require 2D center/radius/angle geometry not
+        # representable by 1D stop offsets; require external E3+E4 verification.
+        return None, "E_GRADIENT_UNBOUNDED"
+
     stops = sorted(spec.get("stops") or [], key=lambda s: float(s["offset"]))
     if len(stops) < 2:
         return None, "E_GRADIENT_UNBOUNDED"
 
+    for stop in stops:
+        stop_offset = float(stop["offset"])
+        if stop_offset < 0.0 or stop_offset > 1.0:
+            return None, "E_GRADIENT_UNBOUNDED"
+
     fg_rgba = parse_color_to_rgba(fg_hex, display_context)
     candidates: List[Tuple[float, float, float]] = []
+    segment_ranges: List[Tuple[Tuple[float, float, float], Tuple[float, float, float]]] = []
+
+    start_t = 0.0
+    end_t = 1.0
+    bbox = spec.get("text_bounding_box")
+    if isinstance(bbox, dict):
+        for key in ("offset_start", "start_offset", "start"):
+            if key in bbox:
+                start_t = max(0.0, min(1.0, float(bbox[key])))
+                break
+        for key in ("offset_end", "end_offset", "end"):
+            if key in bbox:
+                end_t = max(start_t, min(1.0, float(bbox[key])))
+                break
+    elif isinstance(bbox, str):
+        offsets = re.findall(r"(?:0(?:\.\d+)?|1(?:\.0+)?)", bbox)
+        if len(offsets) >= 2:
+            start_t = max(0.0, min(1.0, float(offsets[0])))
+            end_t = max(start_t, min(1.0, float(offsets[-1])))
 
     for idx in range(len(stops) - 1):
         c1 = parse_color_to_rgba(stops[idx]["color"], display_context)
         c2 = parse_color_to_rgba(stops[idx + 1]["color"], display_context)
         if c1[3] < 0.999 or c2[3] < 0.999:
             return None, "E_GRADIENT_UNBOUNDED"
-        for step in range(21):
-            t = step / 20.0
+        segment_start = float(stops[idx]["offset"])
+        segment_end = float(stops[idx + 1]["offset"])
+        segment_span = segment_end - segment_start
+        if segment_span <= 0.0:
+            continue
+
+        overlap_start = max(start_t, segment_start)
+        overlap_end = min(end_t, segment_end)
+        if overlap_end < overlap_start:
+            continue
+
+        local_a = (overlap_start - segment_start) / segment_span
+        local_b = (overlap_end - segment_start) / segment_span
+        seg_a = (
+            c1[0] + local_a * (c2[0] - c1[0]),
+            c1[1] + local_a * (c2[1] - c1[1]),
+            c1[2] + local_a * (c2[2] - c1[2]),
+        )
+        seg_b = (
+            c1[0] + local_b * (c2[0] - c1[0]),
+            c1[1] + local_b * (c2[1] - c1[1]),
+            c1[2] + local_b * (c2[2] - c1[2]),
+        )
+        segment_ranges.append((seg_a, seg_b))
+
+        for step in range(101):
+            global_t = overlap_start + (overlap_end - overlap_start) * (step / 100.0)
+            local_t = (global_t - segment_start) / segment_span
             candidates.append((
-                c1[0] + t * (c2[0] - c1[0]),
-                c1[1] + t * (c2[1] - c1[1]),
-                c1[2] + t * (c2[2] - c1[2]),
+                c1[0] + local_t * (c2[0] - c1[0]),
+                c1[1] + local_t * (c2[1] - c1[1]),
+                c1[2] + local_t * (c2[2] - c1[2]),
             ))
+
+    if not candidates:
+        return None, "E_GRADIENT_UNBOUNDED"
 
     provided = spec.get("interpolated_worst_color")
     if provided:
         pc = parse_color_to_rgba(provided, display_context)
         if pc[3] >= 0.999:
-            candidates.append((float(pc[0]), float(pc[1]), float(pc[2])))
+            pc_rgb = (float(pc[0]), float(pc[1]), float(pc[2]))
+            if _point_on_any_rgb_segment(pc_rgb, segment_ranges):
+                candidates.append(pc_rgb)
 
     worst_rgb = min(candidates, key=lambda rgb: _approx_contrast_ratio(fg_rgba, rgb))
     return f"#{round(worst_rgb[0]):02X}{round(worst_rgb[1]):02X}{round(worst_rgb[2]):02X}", None
@@ -353,6 +493,7 @@ def evaluate_payload(payload: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]
 
     req = payload["request"]
     req_errors = validate_against_schema(req, {"$ref": "#/$defs/Request"}, schema, "$.request")
+    req_errors.extend(validate_request_consistency(req))
     if req_errors:
         return {"request": req, "response": _error_response("E_INVALID_REQUEST")}, req_errors
 

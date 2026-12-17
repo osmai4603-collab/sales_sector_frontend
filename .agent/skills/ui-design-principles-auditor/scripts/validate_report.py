@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate UI Design Principles Auditor reports against v2.9.0 quality rules."""
+"""Validate UI Design Principles Auditor reports against v2.9.2 quality rules."""
 
 from __future__ import annotations
 
@@ -80,13 +80,20 @@ def validate_report_text(text: str) -> Tuple[bool, List[str]]:
                 "Missing Audit Mode ('Quick Audit' or 'Comprehensive Audit') inside 'Audit Scope' section."
             )
         elif mode_match.group(1) == "Comprehensive Audit":
-            if not re.search(
-                r"(Files Covered|Covered Screens|Covered Components|الشاشات المغطاة)",
+            coverage_match = re.search(
+                r"(?:Files Covered|Covered Screens|Covered Components|الشاشات المغطاة)\s*[:：]\s*([^\n]+)",
                 audit_scope_body,
-            ):
+            )
+            if not coverage_match:
                 errors.append(
-                    "Comprehensive Audit must explicitly list 'Files Covered' / 'Covered Screens' in 'Audit Scope'."
+                    "Comprehensive Audit must explicitly list 'Files Covered' / 'Covered Screens' / 'Covered Components' in 'Audit Scope'."
                 )
+            else:
+                coverage = coverage_match.group(1).strip().strip("*").strip()
+                if coverage in ("", "-", "—", "N/A", "null", "None"):
+                    errors.append("Comprehensive Audit 'Files Covered' must contain a real coverage list, not a placeholder.")
+                elif not re.search(r"[\w./\\-]", coverage):
+                    errors.append("Comprehensive Audit coverage field must contain actual file, screen, or component names.")
 
     # 3. Check Limitations & Unverified Areas is non-empty
     lim_body = _extract_section(text, "Limitations & Unverified Areas")
@@ -96,6 +103,7 @@ def validate_report_text(text: str) -> Tuple[bool, List[str]]:
     # 4. Validate each Finding block (UID-xxx) + semantic consistency
     finding_blocks = re.split(r"(?=-\s+\*\*المعرّف:\*\*\s*`?UID-\d+`?)", text)
     seen_uids: List[str] = []
+    remediation_required_uids: set[str] = set()
     severity_counts: Dict[str, int] = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
     confidence_counts: Dict[str, int] = {"Confirmed": 0, "Likely": 0, "Needs Verification": 0}
 
@@ -111,21 +119,44 @@ def validate_report_text(text: str) -> Tuple[bool, List[str]]:
                 errors.append(f"[{uid}] Missing or empty required evidence field: '{field}'")
 
         # Exact location check
-        loc_match = re.search(r"\*\*الموقع الدقيق[^:：]*[:：]\*\*\s*(.+)", block)
-        if not loc_match or len(loc_match.group(1).strip()) < 4:
-            errors.append(f"[{uid}] Missing or empty 'الموقع الدقيق' field.")
+        loc_match = re.search(r"\*\*الموقع الدقيق[^:：]*[:：]\*\*\s*([^\n]+)", block)
+        location = loc_match.group(1).strip().strip("*").strip() if loc_match else ""
+        placeholder_location = bool(re.search(
+            r"\b(TBD|TODO|UNKNOWN|PLACEHOLDER|TBC)\b|(?:^|[\s،])(?:غير محدد|غير معروف|مكان غير محدد)(?:[\s،]|$)",
+            location,
+            re.IGNORECASE,
+        ))
+        valid_location = bool(re.search(
+            r"(?:[A-Za-z0-9_.-]+\.(?:dart|tsx?|jsx?|css|html|kt|swift|xml|json)\b|"
+            r"`[^`]+`|(?:السطر|Line|line)\s*[:#]?\s*\d+|"
+            r"(?:selector|محدد|Key|Widget|Screen|شاشة)\s*[(:=])",
+            location,
+            re.IGNORECASE,
+        ))
+        if not loc_match or len(location) < 8 or placeholder_location:
+            errors.append(f"[{uid}] Missing or invalid 'الموقع الدقيق' field.")
+        elif not valid_location:
+            errors.append(f"[{uid}] 'الموقع الدقيق' must identify a real file, screen/component, element, selector, or line.")
 
         # Severity & Priority consistency per Priority Decision Table
         sev_prio = re.search(r"\*\*الشدة والأولوية:\*\*\s*`?(Critical|High|Medium|Low)\s*/\s*(P[012])`?", block)
         if sev_prio:
             sev, prio = sev_prio.group(1), sev_prio.group(2)
             severity_counts[sev] += 1
+            if prio in ("P0", "P1"):
+                remediation_required_uids.add(uid)
             if sev == "Critical" and prio != "P0":
                 errors.append(f"[{uid}] Severity 'Critical' must have priority 'P0', got '{prio}'.")
+            if sev == "Medium" and prio == "P0":
+                errors.append(f"[{uid}] Severity 'Medium' cannot have priority 'P0' (must be 'P1' or 'P2').")
+            if sev == "Medium" and prio not in ("P1", "P2"):
+                errors.append(f"[{uid}] Severity 'Medium' must have priority 'P1' or 'P2', got '{prio}'.")
             if sev == "High" and prio == "P2":
                 errors.append(f"[{uid}] Severity 'High' cannot have priority 'P2' (must be 'P0' or 'P1').")
             if sev == "Low" and prio != "P2":
                 errors.append(f"[{uid}] Severity 'Low' must have priority 'P2', got '{prio}'.")
+        else:
+            errors.append(f"[{uid}] Missing or invalid 'الشدة والأولوية' field.")
 
         # Confidence count
         conf_match = re.search(
@@ -151,6 +182,9 @@ def validate_report_text(text: str) -> Tuple[bool, List[str]]:
     # 5. Semantic check: Overall Findings counts vs actual Findings
     overall_body = _extract_section(text, "Overall Findings")
     if overall_body is not None:
+        for sev_key in ("Critical", "High", "Medium", "Low"):
+            if _extract_summary_count(overall_body, sev_key) is None:
+                errors.append(f"Overall Findings missing required severity count: '{sev_key}'.")
         for sev_key, actual_sev in severity_counts.items():
             reported_sev = _extract_summary_count(overall_body, sev_key)
             if reported_sev is not None and reported_sev != actual_sev:
@@ -158,6 +192,8 @@ def validate_report_text(text: str) -> Tuple[bool, List[str]]:
                     f"Overall Findings mismatch for '{sev_key}': reported {reported_sev}, actual findings {actual_sev}."
                 )
         for conf_key in ("Confirmed", "Likely", "Needs Verification"):
+            if _extract_summary_count(overall_body, conf_key) is None:
+                errors.append(f"Overall Findings missing required confidence count: '{conf_key}'.")
             reported_conf = _extract_summary_count(overall_body, conf_key)
             if reported_conf is not None and reported_conf != confidence_counts[conf_key]:
                 errors.append(
@@ -172,6 +208,11 @@ def validate_report_text(text: str) -> Tuple[bool, List[str]]:
             if ref_uid not in seen_uids:
                 errors.append(
                     f"Prioritized Remediation Plan references '{ref_uid}' which does not exist in Findings."
+                )
+        for required_uid in sorted(remediation_required_uids):
+            if required_uid not in referenced_uids:
+                errors.append(
+                    f"Prioritized Remediation Plan must include required P0/P1 finding '{required_uid}'."
                 )
 
     return len(errors) == 0, errors
@@ -189,7 +230,7 @@ def main() -> int:
     text = args.report_path.read_text(encoding="utf-8")
     ok, errors = validate_report_text(text)
     if ok:
-        print(f"PASS: {args.report_path} satisfies all v2.9.0 report quality rules.")
+        print(f"PASS: {args.report_path} satisfies all v2.9.2 report quality rules.")
         return 0
 
     print(f"FAIL: {args.report_path} has {len(errors)} validation error(s):", file=sys.stderr)

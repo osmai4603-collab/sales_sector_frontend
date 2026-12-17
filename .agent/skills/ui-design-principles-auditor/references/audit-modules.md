@@ -1,4 +1,4 @@
-# الوحدات التنفيذية المتخصصة (`Modular Audit Units — v2.9.0`)
+# الوحدات التنفيذية المتخصصة (`Modular Audit Units — v2.9.2`)
 
 > تعمل مهارة [SKILL.md](../SKILL.md) كمنسق مركزي (`Orchestrator`) يوزع الفحص على خمس وحدات متخصصة يمكن تشغيلها واختبارها بصورة مستقلة في وضع `Comprehensive Audit` أو جزئيًا في وضع `Quick Audit`.
 

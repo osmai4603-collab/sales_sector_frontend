@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Unit, Integration, and E2E tests for ui-design-principles-auditor (v2.8.1).
+"""Unit, Integration, and E2E tests for ui-design-principles-auditor (v2.9.2).
 
 Run standalone Unit + E2E tests (zero external skill dependency):
   python3 test_skill_tools.py --suite unit
 
-Run all tests (including Integration with color-contrast-auditor):
+Run real external Integration tests (requires color-contrast-auditor):
+  python3 test_skill_tools.py --suite integration
+
+Run all tests (Unit + E2E + Integration):
   python3 test_skill_tools.py --suite all
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -97,6 +101,17 @@ class UnitTests(unittest.TestCase):
                 {"element_role": "normal_text", "typography": {"font_size": 19, "unit": "sp", "is_bold": True}}
             )
         )
+        # Android text scaling and density are presentation settings, not base WCAG size.
+        self.assertFalse(
+            bridge.is_wcag_large_text(
+                {"element_role": "normal_text", "typography": {"font_size": 14, "unit": "sp", "is_bold": False, "text_scale_factor": 2.0}}
+            )
+        )
+        self.assertFalse(
+            bridge.is_wcag_large_text(
+                {"element_role": "normal_text", "typography": {"font_size": 18, "unit": "dp", "is_bold": False, "density_scale": 2.0}}
+            )
+        )
 
     def test_gradient_interpolation_finds_worst_color_independently(self) -> None:
         # Even if interpolated_worst_color is omitted or optimistic (#000000), sampling stops finds #FFFFFF as worst for white text
@@ -137,6 +152,158 @@ class UnitTests(unittest.TestCase):
         }
         errs = bridge.validate_response_business_rules(req, contradictory)
         self.assertTrue(len(errs) > 0)
+
+    def test_business_rules_reject_ratio_status_mismatch(self) -> None:
+        normal_req = {
+            "element_role": "normal_text",
+            "typography": {"font_size": 16, "unit": "px", "is_bold": False},
+        }
+        normal_pass = {
+            "status": "pass",
+            "contrast_ratio": 1.0,
+            "success_criteria": {
+                "SC_1_4_3_contrast_minimum": "pass",
+                "SC_1_4_11_non_text_contrast": "not_applicable",
+            },
+            "error_code": None,
+        }
+        errs = bridge.validate_response_business_rules(normal_req, normal_pass)
+        self.assertTrue(any("contradicts contrast_ratio" in err for err in errs))
+
+        large_req = {
+            "element_role": "normal_text",
+            "typography": {"font_size": 24, "unit": "px", "is_bold": False},
+        }
+        large_fail = {
+            "status": "fail",
+            "contrast_ratio": 3.5,
+            "success_criteria": {
+                "SC_1_4_3_contrast_minimum": "fail",
+                "SC_1_4_11_non_text_contrast": "not_applicable",
+            },
+            "error_code": None,
+        }
+        errs = bridge.validate_response_business_rules(large_req, large_fail)
+        self.assertTrue(any("contradicts contrast_ratio" in err for err in errs))
+
+    def test_gradient_bounding_box_limits_sampling(self) -> None:
+        worst, err = bridge._resolve_gradient_worst_color(
+            {
+                "gradient_type": "linear",
+                "stops": [
+                    {"offset": 0.0, "color": "#FFFFFF"},
+                    {"offset": 1.0, "color": "#000000"},
+                ],
+                "text_bounding_box": {"offset_start": 0.0, "offset_end": 0.25},
+            },
+            fg_hex="#FFFFFF",
+            display_context="web",
+        )
+        self.assertIsNone(err)
+        self.assertEqual(worst, "#FFFFFF")
+
+    def test_gradient_bounding_box_maps_across_real_stop_offsets(self) -> None:
+        worst, err = bridge._resolve_gradient_worst_color(
+            {
+                "gradient_type": "linear",
+                "stops": [
+                    {"offset": 0.0, "color": "#FFFFFF"},
+                    {"offset": 0.5, "color": "#808080"},
+                    {"offset": 1.0, "color": "#000000"},
+                ],
+                "text_bounding_box": {"offset_start": 0.5, "offset_end": 0.75},
+            },
+            fg_hex="#FFFFFF",
+            display_context="web",
+        )
+        self.assertIsNone(err)
+        # The text region is on the gray-to-black segment, never on the
+        # independent first white-to-gray segment.
+        self.assertNotEqual(worst, "#FFFFFF")
+
+    def test_gradient_ignores_interpolated_worst_color_outside_bounding_box(self) -> None:
+        # Text sits on [0.0, 0.25] (#000000 -> #404040). A caller-provided
+        # interpolated_worst_color (#FFFFFF) from the far end [0.25..1.0]
+        # must be rejected so it cannot trigger a false positive.
+        worst, err = bridge._resolve_gradient_worst_color(
+            {
+                "gradient_type": "linear",
+                "stops": [
+                    {"offset": 0.0, "color": "#000000"},
+                    {"offset": 1.0, "color": "#FFFFFF"},
+                ],
+                "text_bounding_box": {"offset_start": 0.0, "offset_end": 0.25},
+                "interpolated_worst_color": "#FFFFFF",
+            },
+            fg_hex="#FFFFFF",
+            display_context="web",
+        )
+        self.assertIsNone(err)
+        self.assertEqual(worst, "#404040")
+
+    def test_radial_and_sweep_gradients_return_unbounded(self) -> None:
+        for gtype in ("radial", "sweep"):
+            worst, err = bridge._resolve_gradient_worst_color(
+                {
+                    "gradient_type": gtype,
+                    "stops": [
+                        {"offset": 0.0, "color": "#000000"},
+                        {"offset": 1.0, "color": "#FFFFFF"},
+                    ],
+                },
+                fg_hex="#FFFFFF",
+                display_context="flutter",
+            )
+            self.assertIsNone(worst)
+            self.assertEqual(err, "E_GRADIENT_UNBOUNDED")
+
+    def test_contradictory_large_text_role_and_small_font_rejected(self) -> None:
+        contradictory_req = {
+            "target_id": "UID-CTR-CONTRADICT",
+            "foreground": "#595959",
+            "background": {"type": "solid", "solid_color": "#FFFFFF", "sampling_method": "exact_code"},
+            "element_role": "large_text",
+            "typography": {"font_size": 12, "unit": "sp", "display_context": "android", "is_bold": False},
+        }
+        self.assertFalse(bridge.is_wcag_large_text(contradictory_req))
+        res, errs = bridge.evaluate_payload({"request": contradictory_req})
+        self.assertEqual(res["response"]["status"], "error")
+        self.assertEqual(res["response"]["error_code"], "E_INVALID_REQUEST")
+        self.assertTrue(any("contradicts measurable typography" in err for err in errs))
+
+        # Business rules must also reject a passing 3.2:1 response for that contradictory request.
+        fake_pass = {
+            "status": "pass",
+            "contrast_ratio": 3.2,
+            "success_criteria": {
+                "SC_1_4_3_contrast_minimum": "pass",
+                "SC_1_4_11_non_text_contrast": "not_applicable",
+            },
+            "error_code": None,
+        }
+        br_errs = bridge.validate_response_business_rules(contradictory_req, fake_pass)
+        self.assertTrue(any("contradicts measurable typography" in err for err in br_errs))
+
+    def test_evaluate_payload_mocked_standalone(self) -> None:
+        payload = {
+            "request": {
+                "target_id": "UID-CTR-MOCK-E2E",
+                "foreground": "#1A1C1E",
+                "background": {"type": "solid", "solid_color": "#FFFFFF", "sampling_method": "exact_code"},
+                "element_role": "normal_text",
+                "typography": {"font_size": 14, "unit": "sp", "display_context": "flutter", "is_bold": False},
+            }
+        }
+        fake_proc = mock.Mock(returncode=0, stdout='{"contrast_ratio": 16.95}', stderr="")
+        with (
+            mock.patch.object(bridge, "_get_contrast_tool_version", return_value=("1.0.0", None)),
+            mock.patch.object(bridge.subprocess, "run", return_value=fake_proc),
+        ):
+            res, errs = bridge.evaluate_payload(payload)
+        self.assertEqual(errs, [])
+        self.assertEqual(res["response"]["status"], "pass")
+        self.assertEqual(res["response"]["contrast_ratio"], 16.95)
+        self.assertEqual(res["response"]["tool_version"], "color-contrast-auditor/1.0.0")
 
     def test_schema_rejects_invalid_role_and_unwrapped_request(self) -> None:
         bad_role = {
@@ -220,7 +387,10 @@ class IntegrationTests(unittest.TestCase):
             }
         }
         fake_proc = mock.Mock(returncode=0, stdout="{not-valid-json", stderr="")
-        with mock.patch.object(bridge.subprocess, "run", return_value=fake_proc):
+        with (
+            mock.patch.object(bridge, "_get_contrast_tool_version", return_value=("1.0.0", None)),
+            mock.patch.object(bridge.subprocess, "run", return_value=fake_proc),
+        ):
             res, errs = bridge.evaluate_payload(payload)
         self.assertEqual(res["response"]["status"], "error")
         self.assertEqual(res["response"]["error_code"], "E_UNAVAILABLE")
@@ -303,6 +473,44 @@ class ReportValidatorE2ETests(unittest.TestCase):
         ok, errs = validate_report_text(no_cov)
         self.assertFalse(ok)
         self.assertTrue(any("Files Covered" in e for e in errs))
+
+    def test_rejects_missing_summary_statistics_and_placeholder_location(self) -> None:
+        modified = self.examples[1]
+        modified = re.sub(r"`?(Critical|High|Medium|Low|Confirmed|Likely|Needs Verification)`?\s*[:：]\s*`?\d+`?", "", modified)
+        ok, errs = validate_report_text(modified)
+        self.assertFalse(ok)
+        self.assertTrue(any("missing required" in err for err in errs))
+
+        placeholder = self.examples[1].replace(
+            "- **الموقع الدقيق:** `lib/features/orders/order_create_page.dart`، `OrderSummaryCard`، السطر `84`.",
+            "- **الموقع الدقيق:** TBD PLACEHOLDER.",
+        )
+        ok2, errs2 = validate_report_text(placeholder)
+        self.assertFalse(ok2)
+        self.assertTrue(any("الموقع الدقيق" in err for err in errs2))
+
+    def test_rejects_placeholder_coverage_and_medium_p0(self) -> None:
+        bad_coverage = self.examples[1].replace(
+            "- **Files Covered:** `lib/features/orders/order_create_page.dart`, `lib/core/theme/tokens.dart`",
+            "- **Files Covered:** —",
+        )
+        ok, errs = validate_report_text(bad_coverage)
+        self.assertFalse(ok)
+        self.assertTrue(any("real coverage" in err for err in errs))
+
+        bad_priority = self.examples[1].replace("Medium / P1", "Medium / P0")
+        ok, errs = validate_report_text(bad_priority)
+        self.assertFalse(ok)
+        self.assertTrue(any("Medium' cannot have priority 'P0'" in err for err in errs))
+
+    def test_remediation_plan_must_include_p0_p1_findings(self) -> None:
+        bad_plan = self.examples[1].replace(
+            "1. **`P0`:** إصلاح حجب التركيز في `UID-001`.",
+            "1. **`P0`:** إصلاح اكتشاف آخر.",
+        )
+        ok, errs = validate_report_text(bad_plan)
+        self.assertFalse(ok)
+        self.assertTrue(any("UID-001" in err and "P0/P1" in err for err in errs))
 
 
 def main() -> int:

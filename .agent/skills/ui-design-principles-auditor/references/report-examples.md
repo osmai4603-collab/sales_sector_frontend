@@ -1,4 +1,4 @@
-# النماذج المرجعية للتقارير (`Golden Report Examples — v2.9.0`)
+# النماذج المرجعية للتقارير (`Golden Report Examples — v2.9.2`)
 
 > تحتوي هذه الوثيقة على ثلاثة نماذج مرجعية مطابقة لهيكل التقرير ذي الأقسام الـ `12` وقواعد الأدلة في [SKILL.md](../SKILL.md)، وتُستخدم لاختبار المدقق الآلي `scripts/validate_report.py`.
 
@@ -106,7 +106,7 @@
 - **المعرّف:** `UID-002`
 - **الطبقة والمبدأ/المعيار:** `Layer 2 — Design Tokens & Spacing`
 - **الشدة والأولوية:** `Medium / P1`
-- **نوع الدليل ومستوى الثقة:** `E1 — Confirmed` (`Source`: Static Code, `Tool & Version`: `ui-design-principles-auditor 2.9.0`, `Test Environment`: Dart AST/Text, `Tested Scope`: `order_create_page.dart`, `Result`: استخدام `EdgeInsets.all(13)` بدل `AppSpacing.md (16)`, `Limitations`: لا يشمل باقي الوحدات).
+- **نوع الدليل ومستوى الثقة:** `E1 — Confirmed` (`Source`: Static Code, `Tool & Version`: `ui-design-principles-auditor 2.9.2`, `Test Environment`: Dart AST/Text, `Tested Scope`: `order_create_page.dart`, `Result`: استخدام `EdgeInsets.all(13)` بدل `AppSpacing.md (16)`, `Limitations`: لا يشمل باقي الوحدات).
 - **الموقع الدقيق:** `lib/features/orders/order_create_page.dart`، `OrderSummaryCard`، السطر `84`.
 - **الدليل الفعلي والأثر:** قيمة صلبة `13px` تكسر محاذاة الحافة اليسرى/اليمنى مقارنةً ببطاقة العميل (`16px`).
 - **المعالجة المقترحة:** استبدال `13` بـ `AppSpacing.md`.
@@ -168,7 +168,7 @@
 - **المعرّف:** `UID-003`
 - **الطبقة والمبدأ/المعيار:** `Layer 3 — RTL/LTR Adaptability`
 - **الشدة والأولوية:** `Medium / P2`
-- **نوع الدليل ومستوى الثقة:** `E1 — Likely` (`Source`: Static Code, `Tool & Version`: `ui-design-principles-auditor 2.9.0`, `Test Environment`: Static, `Tested Scope`: `reports_overview_screen.dart`, `Result`: استخدام `EdgeInsets.only(left: 16)` داخل صف عربي, `Limitations`: يحتاج تشغيل `E3` في وضع `RTL` لتأكيد الانعكاس الفعلي).
+- **نوع الدليل ومستوى الثقة:** `E1 — Likely` (`Source`: Static Code, `Tool & Version`: `ui-design-principles-auditor 2.9.2`, `Test Environment`: Static, `Tested Scope`: `reports_overview_screen.dart`, `Result`: استخدام `EdgeInsets.only(left: 16)` داخل صف عربي, `Limitations`: يحتاج تشغيل `E3` في وضع `RTL` لتأكيد الانعكاس الفعلي).
 - **الموقع الدقيق:** `lib/features/reports/reports_overview_screen.dart`، `SalesMetricRow`، السطر `112`.
 - **الدليل الفعلي والأثر:** الهامش الثابت `left: 16` قد يظهر في الجانب الخاطئ عند تبديل الاتجاه إلى `RTL`.
 - **المعالجة المقترحة:** استبداله بـ `EdgeInsetsDirectional.only(start: 16)`.
