@@ -229,14 +229,19 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                       ),
                     ),
                   ),
-                  if (_drawerOpen)
-                    Positioned(
-                      right: Directionality.of(context) == TextDirection.rtl
-                          ? 0
-                          : null,
-                      left: Directionality.of(context) == TextDirection.ltr
-                          ? 0
-                          : null,
+                  if (_drawerOpen) ...[
+                    Positioned.fill(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _drawerOpen = false),
+                        child: ColoredBox(
+                          color: tokens.colors.textPrimary.withValues(
+                            alpha: 0.35,
+                          ),
+                        ),
+                      ),
+                    ),
+                    PositionedDirectional(
+                      end: 0,
                       top: 0,
                       bottom: 0,
                       child: CreateProductDrawer(
@@ -249,6 +254,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                         },
                       ),
                     ),
+                  ],
                 ],
               );
             },
@@ -272,34 +278,45 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
     }
     if (state is AsyncFailure<List<SellableItemViewModel>>) {
       final error = state.error;
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.all(tokens.spacing.medium),
-          child: SalesNoticeBanner(
-            tone: SalesStatusTone.danger,
-            title: isArabic ? 'تعذر تحميل الكتالوج' : 'Unable to load catalog',
-            message: error.message,
-            errorCode: error.code?.toString(),
-            correlationId: error.correlationId,
-            action: TextButton(
-              onPressed: _controller.load,
-              child: Text(isArabic ? 'إعادة المحاولة' : 'Retry'),
+      return SingleChildScrollView(
+        padding: EdgeInsets.all(tokens.spacing.medium),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 96),
+          child: Center(
+            child: SalesNoticeBanner(
+              tone: SalesStatusTone.danger,
+              title: isArabic
+                  ? 'تعذر تحميل الكتالوج'
+                  : 'Unable to load catalog',
+              message: error.message,
+              errorCode: error.code?.toString(),
+              correlationId: error.correlationId,
+              action: TextButton(
+                onPressed: _controller.load,
+                child: Text(isArabic ? 'إعادة المحاولة' : 'Retry'),
+              ),
             ),
           ),
         ),
       );
     }
     if (state is AsyncEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(isArabic ? 'لا توجد منتجات' : 'No products'),
-            TextButton(
-              onPressed: _controller.load,
-              child: Text(isArabic ? 'تحديث' : 'Refresh'),
+      return SingleChildScrollView(
+        padding: EdgeInsets.all(tokens.spacing.medium),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 96),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(isArabic ? 'لا توجد منتجات' : 'No products'),
+                TextButton(
+                  onPressed: _controller.load,
+                  child: Text(isArabic ? 'تحديث' : 'Refresh'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }

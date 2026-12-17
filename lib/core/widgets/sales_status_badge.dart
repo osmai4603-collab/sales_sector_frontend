@@ -66,7 +66,15 @@ class SalesStatusBadge extends StatelessWidget {
                 color: foreground,
               ),
               SizedBox(width: dense ? 4 : 6),
-              Text(label, style: textStyle),
+              Flexible(
+                child: Text(
+                  label,
+                  style: textStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  softWrap: false,
+                ),
+              ),
             ],
           ),
         ),

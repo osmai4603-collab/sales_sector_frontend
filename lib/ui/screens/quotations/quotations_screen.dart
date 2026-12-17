@@ -16,14 +16,18 @@ import '../../../core/widgets/sales_notice_banner.dart';
 import '../../../core/widgets/sales_status_badge.dart';
 import '../../widgets/dirty_form_guard.dart';
 
-enum _QuotationFilter { all, draft, confirmed, sent, converted, expired, cancelled }
+enum _QuotationFilter {
+  all,
+  draft,
+  confirmed,
+  sent,
+  converted,
+  expired,
+  cancelled,
+}
 
 class QuotationsScreen extends StatefulWidget {
-  const QuotationsScreen({
-    super.key,
-    this.dirtyFormGuard,
-    this.controller,
-  });
+  const QuotationsScreen({super.key, this.dirtyFormGuard, this.controller});
 
   final DirtyFormGuard? dirtyFormGuard;
   final QuotationsController? controller;
@@ -63,18 +67,20 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
   }
 
   List<QuotationViewModel> _visible(List<QuotationViewModel> quotations) {
-    return quotations.where((quotation) {
-      final status = quotation.status.toLowerCase();
-      return switch (_filter) {
-        _QuotationFilter.all => true,
-        _QuotationFilter.draft => status == 'draft',
-        _QuotationFilter.confirmed => status == 'confirmed',
-        _QuotationFilter.sent => status == 'sent',
-        _QuotationFilter.converted => status == 'converted',
-        _QuotationFilter.expired => status == 'expired',
-        _QuotationFilter.cancelled => status == 'cancelled',
-      };
-    }).toList(growable: false);
+    return quotations
+        .where((quotation) {
+          final status = quotation.status.toLowerCase();
+          return switch (_filter) {
+            _QuotationFilter.all => true,
+            _QuotationFilter.draft => status == 'draft',
+            _QuotationFilter.confirmed => status == 'confirmed',
+            _QuotationFilter.sent => status == 'sent',
+            _QuotationFilter.converted => status == 'converted',
+            _QuotationFilter.expired => status == 'expired',
+            _QuotationFilter.cancelled => status == 'cancelled',
+          };
+        })
+        .toList(growable: false);
   }
 
   String _formatDate(DateTime? date) {
@@ -116,7 +122,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
     return parts.join(' ');
   }
 
-  Future<void> _runCommand(Future<CommandState<QuotationViewModel>> Function() action) async {
+  Future<void> _runCommand(
+    Future<CommandState<QuotationViewModel>> Function() action,
+  ) async {
     if (_commandInProgress) return;
     setState(() => _commandInProgress = true);
     final result = await action();
@@ -124,7 +132,10 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
     setState(() => _commandInProgress = false);
     if (result is CommandSuccess<QuotationViewModel>) {
       _dirtyFormGuard.markDirty(false);
-      setState(() => _notice = _isArabic ? 'تمت العملية بنجاح.' : 'Operation completed.');
+      setState(
+        () =>
+            _notice = _isArabic ? 'تمت العملية بنجاح.' : 'Operation completed.',
+      );
     } else if (result is CommandFailure<QuotationViewModel>) {
       setState(() => _notice = _formatError(result.error));
     }
@@ -171,11 +182,11 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
         final quotations = pagedState is PagedSuccess<QuotationViewModel>
             ? pagedState.items
             : pagedState is PagedEmpty<QuotationViewModel>
-                ? const <QuotationViewModel>[]
-                : pagedState is PagedFailure<QuotationViewModel>
-                    && pagedState.previousData != null
-                    ? pagedState.previousData!.items
-                    : const <QuotationViewModel>[];
+            ? const <QuotationViewModel>[]
+            : pagedState is PagedFailure<QuotationViewModel> &&
+                  pagedState.previousData != null
+            ? pagedState.previousData!.items
+            : const <QuotationViewModel>[];
         final visible = _visible(quotations);
         if (_selectedId == null && visible.isNotEmpty) {
           _selectedId = visible.first.id;
@@ -193,17 +204,20 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
           child: SingleChildScrollView(
             padding: EdgeInsets.all(tokens.spacing.medium),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: SalesLayout.maxContentWidth),
+              constraints: const BoxConstraints(
+                maxWidth: SalesLayout.maxContentWidth,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: tokens.spacing.small,
                     children: [
-                      Expanded(
-                        child: Text(
-                          _isArabic ? 'عروض الأسعار' : 'Quotations',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
+                      Text(
+                        _isArabic ? 'عروض الأسعار' : 'Quotations',
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       TextButton.icon(
                         key: const ValueKey('quotations-customers-link'),
@@ -224,7 +238,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                     const LinearProgressIndicator()
                   else if (pagedState is PagedFailure<QuotationViewModel>)
                     SalesNoticeBanner(
-                      title: _isArabic ? 'تعذر تحميل العروض' : 'Unable to load quotations',
+                      title: _isArabic
+                          ? 'تعذر تحميل العروض'
+                          : 'Unable to load quotations',
                       message: _formatError(pagedState.error),
                       tone: SalesStatusTone.danger,
                     ),
@@ -234,7 +250,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                       child: SalesNoticeBanner(
                         title: _isArabic ? 'نتيجة العملية' : 'Operation result',
                         message: _notice!,
-                        tone: _notice!.contains(' ') ? SalesStatusTone.info : SalesStatusTone.success,
+                        tone: _notice!.contains(' ')
+                            ? SalesStatusTone.info
+                            : SalesStatusTone.success,
                       ),
                     ),
                   Wrap(
@@ -243,11 +261,15 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                       final label = switch (filter) {
                         _QuotationFilter.all => _isArabic ? 'الكل' : 'All',
                         _QuotationFilter.draft => _isArabic ? 'مسودة' : 'Draft',
-                        _QuotationFilter.confirmed => _isArabic ? 'مؤكد' : 'Confirmed',
+                        _QuotationFilter.confirmed =>
+                          _isArabic ? 'مؤكد' : 'Confirmed',
                         _QuotationFilter.sent => _isArabic ? 'مرسل' : 'Sent',
-                        _QuotationFilter.converted => _isArabic ? 'محول' : 'Converted',
-                        _QuotationFilter.expired => _isArabic ? 'منتهي' : 'Expired',
-                        _QuotationFilter.cancelled => _isArabic ? 'ملغى' : 'Cancelled',
+                        _QuotationFilter.converted =>
+                          _isArabic ? 'محول' : 'Converted',
+                        _QuotationFilter.expired =>
+                          _isArabic ? 'منتهي' : 'Expired',
+                        _QuotationFilter.cancelled =>
+                          _isArabic ? 'ملغى' : 'Cancelled',
                       };
                       return ChoiceChip(
                         label: Text(label),
@@ -262,55 +284,61 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                   ),
                   SizedBox(height: tokens.spacing.small),
                   if (visible.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('No quotations available.'),
+                        padding: EdgeInsets.all(tokens.spacing.largeMedium),
+                        child: Text(
+                          _isArabic
+                              ? 'لا توجد عروض أسعار متاحة.'
+                              : 'No quotations available.',
+                        ),
                       ),
                     )
-                  else
-                    ...[
-                      SizedBox(
-                        height: 108,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: visible.length,
-                          separatorBuilder: (_, _) => SizedBox(width: tokens.spacing.small),
-                          itemBuilder: (context, index) {
-                            final quotation = visible[index];
-                            return SizedBox(
-                              width: 280,
-                              child: Card(
-                                child: InkWell(
-                                  onTap: () => setState(() {
-                                    _selectedId = quotation.id;
-                                    _notice = null;
-                                  }),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(tokens.spacing.small),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(quotation.quotationNumber),
-                                        Text(quotation.customerId),
-                                        SalesStatusBadge(
-                                          label: _statusLabel(quotation.status),
-                                          tone: _statusTone(quotation.status),
-                                          dense: true,
-                                        ),
-                                      ],
-                                    ),
+                  else ...[
+                    SizedBox(
+                      height: 108,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: visible.length,
+                        separatorBuilder: (_, _) =>
+                            SizedBox(width: tokens.spacing.small),
+                        itemBuilder: (context, index) {
+                          final quotation = visible[index];
+                          return SizedBox(
+                            width: 280,
+                            child: Card(
+                              child: InkWell(
+                                onTap: () => setState(() {
+                                  _selectedId = quotation.id;
+                                  _notice = null;
+                                }),
+                                child: Padding(
+                                  padding: EdgeInsets.all(tokens.spacing.small),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(quotation.quotationNumber),
+                                      Text(quotation.customerId),
+                                      SalesStatusBadge(
+                                        label: _statusLabel(quotation.status),
+                                        tone: _statusTone(quotation.status),
+                                        dense: true,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        },
                       ),
-                      SizedBox(height: tokens.spacing.medium),
-                      if (selected != null) _buildEditor(selected, tokens),
-                    ],
+                    ),
+                    SizedBox(height: tokens.spacing.medium),
+                    if (selected != null) _buildEditor(selected, tokens),
+                  ],
                 ],
               ),
             ),
@@ -326,7 +354,8 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
     final canEdit = status == 'draft';
     final canConfirm = status == 'draft' || status == 'sent';
     final canConvert = status == 'confirmed';
-    final isExpired = quotation.validUntil != null &&
+    final isExpired =
+        quotation.validUntil != null &&
         DateTime.now().toUtc().isAfter(quotation.validUntil!.toUtc());
 
     return Card(
@@ -339,10 +368,15 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(quotation.quotationNumber, style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  quotation.quotationNumber,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 SalesStatusBadge(
                   label: _statusLabel(quotation.status),
-                  tone: isExpired ? SalesStatusTone.danger : _statusTone(quotation.status),
+                  tone: isExpired
+                      ? SalesStatusTone.danger
+                      : _statusTone(quotation.status),
                 ),
               ],
             ),
@@ -351,12 +385,31 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
               spacing: tokens.spacing.large,
               runSpacing: tokens.spacing.small,
               children: [
-                _Summary('Customer', quotation.customerId),
-                _Summary('Issue Date', _formatDate(quotation.issueDate)),
-                _Summary('Valid Until', _formatDate(quotation.validUntil)),
-                _Summary('Subtotal', '${quotation.subtotal.toPlainString()} ${quotation.currency}'),
-                _Summary('Tax', '${quotation.taxTotal.toPlainString()} ${quotation.currency}'),
-                _Summary('Total', '${quotation.total.roundToPlaces(places).toPlainString()} ${quotation.currency}', emphasized: true),
+                _Summary(
+                  _isArabic ? 'العميل' : 'Customer',
+                  quotation.customerId,
+                ),
+                _Summary(
+                  _isArabic ? 'تاريخ الإصدار' : 'Issue Date',
+                  _formatDate(quotation.issueDate),
+                ),
+                _Summary(
+                  _isArabic ? 'صالح حتى' : 'Valid Until',
+                  _formatDate(quotation.validUntil),
+                ),
+                _Summary(
+                  _isArabic ? 'المجموع الفرعي' : 'Subtotal',
+                  '${quotation.subtotal.toPlainString()} ${quotation.currency}',
+                ),
+                _Summary(
+                  _isArabic ? 'الضريبة' : 'Tax',
+                  '${quotation.taxTotal.toPlainString()} ${quotation.currency}',
+                ),
+                _Summary(
+                  _isArabic ? 'الإجمالي' : 'Total',
+                  '${quotation.total.roundToPlaces(places).toPlainString()} ${quotation.currency}',
+                  emphasized: true,
+                ),
               ],
             ),
             SizedBox(height: tokens.spacing.medium),
@@ -378,7 +431,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
               runSpacing: tokens.spacing.small,
               children: [
                 OutlinedButton(
-                  onPressed: canEdit && !_commandInProgress ? () => _editQuotation(quotation) : null,
+                  onPressed: canEdit && !_commandInProgress
+                      ? () => _editQuotation(quotation)
+                      : null,
                   child: Text(_isArabic ? 'تعديل البنود' : 'Edit lines'),
                 ),
                 OutlinedButton(
@@ -389,28 +444,34 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                 ),
                 OutlinedButton(
                   onPressed: status == 'draft' || status == 'sent'
-                      ? () => _runCommand(() => _controller.reject(quotation.id))
+                      ? () =>
+                            _runCommand(() => _controller.reject(quotation.id))
                       : null,
                   child: Text(_isArabic ? 'رفض' : 'Reject'),
                 ),
                 OutlinedButton(
                   onPressed: status != 'cancelled' && status != 'converted'
-                      ? () => _runCommand(() => _controller.cancel(quotation.id))
+                      ? () =>
+                            _runCommand(() => _controller.cancel(quotation.id))
                       : null,
                   child: Text(_isArabic ? 'إلغاء' : 'Cancel'),
                 ),
                 OutlinedButton(
                   onPressed: canConvert && !_commandInProgress
-                      ? () => _runCommand(() => _controller.convert(quotation.id))
+                      ? () =>
+                            _runCommand(() => _controller.convert(quotation.id))
                       : null,
-                  child: Text(_isArabic ? 'تحويل إلى أمر بيع' : 'Convert to order'),
+                  child: Text(
+                    _isArabic ? 'تحويل إلى أمر بيع' : 'Convert to order',
+                  ),
                 ),
                 SalesActionButton(
                   key: ValueKey('${quotation.id}-confirm'),
                   label: _isArabic ? 'تأكيد العرض' : 'Confirm quotation',
                   icon: Icons.check,
                   onPressed: canConfirm && !isExpired && !_commandInProgress
-                      ? () => _runCommand(() => _controller.confirm(quotation.id))
+                      ? () =>
+                            _runCommand(() => _controller.confirm(quotation.id))
                       : null,
                   disabledReason: isExpired ? '409 ErrQuotationExpired' : null,
                 ),
@@ -434,7 +495,10 @@ class _Summary extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(label, style: Theme.of(context).textTheme.labelMedium),
-      Text(value, style: emphasized ? Theme.of(context).textTheme.titleMedium : null),
+      Text(
+        value,
+        style: emphasized ? Theme.of(context).textTheme.titleMedium : null,
+      ),
     ],
   );
 }
@@ -469,11 +533,21 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
     _customer = TextEditingController(text: quotation?.customerId ?? '');
     _currency = TextEditingController(text: quotation?.currency ?? 'YER');
     _number = TextEditingController(text: quotation?.quotationNumber ?? '');
-    _issue = TextEditingController(text: _dateText(quotation?.issueDate ?? now));
-    _validUntil = TextEditingController(text: _dateText(quotation?.validUntil ?? now.add(const Duration(days: 14))));
+    _issue = TextEditingController(
+      text: _dateText(quotation?.issueDate ?? now),
+    );
+    _validUntil = TextEditingController(
+      text: _dateText(
+        quotation?.validUntil ?? now.add(const Duration(days: 14)),
+      ),
+    );
     _product = TextEditingController(text: line?.productId ?? '');
-    _quantity = TextEditingController(text: line?.quantity.toPlainString() ?? '1');
-    _price = TextEditingController(text: line?.unitPrice.toPlainString() ?? '0');
+    _quantity = TextEditingController(
+      text: line?.quantity.toPlainString() ?? '1',
+    );
+    _price = TextEditingController(
+      text: line?.unitPrice.toPlainString() ?? '0',
+    );
   }
 
   String _dateText(DateTime date) =>
@@ -496,7 +570,16 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
 
   @override
   void dispose() {
-    for (final controller in [_customer, _currency, _number, _issue, _validUntil, _product, _quantity, _price]) {
+    for (final controller in [
+      _customer,
+      _currency,
+      _number,
+      _issue,
+      _validUntil,
+      _product,
+      _quantity,
+      _price,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -506,7 +589,9 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final issue = _parseDate(_issue.text);
     final validUntil = _parseDate(_validUntil.text);
-    if (issue == null || validUntil == null || validUntil.isBefore(issue)) return;
+    if (issue == null || validUntil == null || validUntil.isBefore(issue)) {
+      return;
+    }
     final currency = _currency.text.trim().toUpperCase();
     final places = CurrencyPlaces.placesFor(currency);
     DecimalMoney quantity;
@@ -531,23 +616,29 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
       taxRate: DecimalMoney.zero(places: places),
       lineTotal: lineTotal,
     );
-    Navigator.of(context).pop(CreateQuotationInput(
-      customerId: _customer.text.trim(),
-      currency: currency,
-      issueDate: issue,
-      validUntil: validUntil,
-      quotationNumber: _number.text.trim().isEmpty ? null : _number.text.trim(),
-      lines: [line],
-    ));
+    Navigator.of(context).pop(
+      CreateQuotationInput(
+        customerId: _customer.text.trim(),
+        currency: currency,
+        issueDate: issue,
+        validUntil: validUntil,
+        quotationNumber: _number.text.trim().isEmpty
+            ? null
+            : _number.text.trim(),
+        lines: [line],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     return AlertDialog(
-      title: Text(widget.quotation == null
-          ? (isArabic ? 'إنشاء عرض سعر' : 'Create quotation')
-          : (isArabic ? 'تعديل العرض' : 'Edit quotation')),
+      title: Text(
+        widget.quotation == null
+            ? (isArabic ? 'إنشاء عرض سعر' : 'Create quotation')
+            : (isArabic ? 'تعديل العرض' : 'Edit quotation'),
+      ),
       content: SizedBox(
         width: 520,
         child: Form(
@@ -558,29 +649,51 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
               children: [
                 TextFormField(
                   controller: _customer,
-                  decoration: InputDecoration(labelText: isArabic ? 'معرّف العميل' : 'Customer ID'),
-                  validator: (value) => value == null || value.trim().isEmpty ? 'Required' : null,
+                  decoration: InputDecoration(
+                    labelText: isArabic ? 'معرّف العميل' : 'Customer ID',
+                  ),
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? 'Required' : null,
                 ),
                 TextFormField(
                   controller: _currency,
                   decoration: const InputDecoration(labelText: 'Currency'),
-                  validator: (value) => value == null || value.trim().length != 3 ? 'Use ISO 4217 code' : null,
+                  validator: (value) =>
+                      value == null || value.trim().length != 3
+                      ? 'Use ISO 4217 code'
+                      : null,
                 ),
-                TextFormField(controller: _number, decoration: const InputDecoration(labelText: 'Quotation number')),
                 TextFormField(
-                  key: widget.quotation == null ? null : ValueKey('${widget.quotation!.id}-issue'),
+                  controller: _number,
+                  decoration: const InputDecoration(
+                    labelText: 'Quotation number',
+                  ),
+                ),
+                TextFormField(
+                  key: widget.quotation == null
+                      ? null
+                      : ValueKey('${widget.quotation!.id}-issue'),
                   controller: _issue,
-                  decoration: const InputDecoration(labelText: 'Issue Date YYYY-MM-DD'),
-                  validator: (value) => _parseDate(value ?? '') == null ? 'Invalid Gregorian date' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Issue Date YYYY-MM-DD',
+                  ),
+                  validator: (value) => _parseDate(value ?? '') == null
+                      ? 'Invalid Gregorian date'
+                      : null,
                 ),
                 TextFormField(
                   controller: _validUntil,
-                  decoration: const InputDecoration(labelText: 'Valid Until YYYY-MM-DD'),
+                  decoration: const InputDecoration(
+                    labelText: 'Valid Until YYYY-MM-DD',
+                  ),
                 ),
                 TextFormField(
                   controller: _product,
-                  decoration: InputDecoration(labelText: isArabic ? 'معرّف المنتج' : 'Product ID'),
-                  validator: (value) => value == null || value.trim().isEmpty ? 'Required' : null,
+                  decoration: InputDecoration(
+                    labelText: isArabic ? 'معرّف المنتج' : 'Product ID',
+                  ),
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? 'Required' : null,
                 ),
                 SalesMonetaryField(
                   controller: _quantity,
@@ -602,8 +715,14 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(isArabic ? 'إلغاء' : 'Cancel')),
-        FilledButton(onPressed: _submit, child: Text(isArabic ? 'حفظ' : 'Save')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(isArabic ? 'إلغاء' : 'Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(isArabic ? 'حفظ' : 'Save'),
+        ),
       ],
     );
   }

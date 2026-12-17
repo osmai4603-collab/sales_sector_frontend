@@ -93,8 +93,7 @@ class _ApprovalItem extends StatelessWidget {
         ? 'لا يمكنك اعتماد طلب أنشأته أنت (فصل المهام).'
         : 'You cannot approve a request you submitted (segregation of duties).';
     final statusLabel = switch (approval.status) {
-      OrderApprovalStatus.pending =>
-        isArabic ? 'بانتظار الاعتماد' : 'Pending',
+      OrderApprovalStatus.pending => isArabic ? 'بانتظار الاعتماد' : 'Pending',
       OrderApprovalStatus.approved => isArabic ? 'معتمد' : 'Approved',
       OrderApprovalStatus.rejected => isArabic ? 'مرفوض' : 'Rejected',
     };
@@ -127,7 +126,7 @@ class _ApprovalItem extends StatelessWidget {
                     label: Text(typeCode),
                     visualDensity: VisualDensity.compact,
                     labelStyle: Theme.of(context).textTheme.labelSmall,
-                    side: BorderSide(color: tokens.colors.borderDefault),
+                    side: BorderSide(color: tokens.colors.borderControl),
                   ),
                   Text(
                     approval.title(isArabic),

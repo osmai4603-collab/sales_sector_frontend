@@ -302,13 +302,17 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
                   ? const CircularProgressIndicator()
                   : state is PagedFailure
                   ? SalesNoticeBanner(
-                      title: 'Unable to load sales orders',
+                      title: isArabic
+                          ? 'تعذر تحميل أوامر البيع'
+                          : 'Unable to load sales orders',
                       message: _formatError(
                         (state as PagedFailure<SalesOrderViewModel>).error,
                       ),
                       tone: SalesStatusTone.danger,
                     )
-                  : const Text('No sales orders found'),
+                  : Text(
+                      isArabic ? 'لا توجد أوامر بيع' : 'No sales orders found',
+                    ),
             ),
           );
         }
@@ -352,7 +356,9 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
                         if (displayOrder.creditBlocked) ...[
                           SizedBox(height: tokens.spacing.medium),
                           SalesNoticeBanner(
-                            title: 'Credit blocked',
+                            title: isArabic
+                                ? 'الحجز الائتماني متوقف'
+                                : 'Credit blocked',
                             message: isArabic
                                 ? 'تعذر المتابعة لأن الاعتماد الائتماني ما زال معلّقًا.'
                                 : 'Cannot proceed while the credit approval is pending.',

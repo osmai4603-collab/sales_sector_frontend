@@ -48,8 +48,8 @@ class _FulfillmentBacklogTabState extends State<FulfillmentBacklogTab> {
           builder: (context, state) {
             if (state is AsyncLoading<Object> ||
                 state is AsyncInitial<Object>) {
-              return const Padding(
-                padding: EdgeInsets.all(24),
+              return Padding(
+                padding: EdgeInsets.all(tokens.spacing.largeMedium),
                 child: Center(child: CircularProgressIndicator()),
               );
             }

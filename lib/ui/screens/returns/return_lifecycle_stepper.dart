@@ -76,9 +76,7 @@ class ReturnLifecycleStepper extends StatelessWidget {
                     Expanded(
                       child: Container(
                         height: 2,
-                        margin: EdgeInsets.only(
-                          bottom: tokens.spacing.large,
-                        ),
+                        margin: EdgeInsets.only(bottom: tokens.spacing.large),
                         color: index < currentIndex
                             ? tokens.colors.successFg
                             : tokens.colors.borderDefault,
@@ -134,8 +132,8 @@ class _StageItem extends StatelessWidget {
               children: [
                 Icon(icon, size: 28, color: color),
                 if (isComplete)
-                  const Positioned(
-                    right: -5,
+                  PositionedDirectional(
+                    end: -5,
                     bottom: -3,
                     child: Icon(Icons.check, size: 14),
                   ),

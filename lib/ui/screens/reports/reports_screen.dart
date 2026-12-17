@@ -114,21 +114,18 @@ class _ReportsScreenState extends State<ReportsScreen>
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) => Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: SalesLayout.maxContentWidth,
-              minHeight: constraints.maxHeight,
-              maxHeight: constraints.maxHeight,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: SalesLayout.maxContentWidth,
+          ),
+          child: NestedScrollView(
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              SliverToBoxAdapter(
+                child: Padding(
                   padding: EdgeInsets.all(tokens.spacing.medium),
                   child: LayoutBuilder(
-                    builder: (context, constraints) {
+                    builder: (context, headerConstraints) {
                       final heading = Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -149,6 +146,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                       );
                       final actions = Wrap(
                         spacing: tokens.spacing.small,
+                        runSpacing: tokens.spacing.small,
                         children: [
                           OutlinedButton.icon(
                             onPressed: _loadSelectedTab,
@@ -166,7 +164,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                         ],
                       );
 
-                      if (constraints.maxWidth <
+                      if (headerConstraints.maxWidth <
                           SalesLayout.compactBreakpoint) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,7 +175,6 @@ class _ReportsScreenState extends State<ReportsScreen>
                           ],
                         );
                       }
-
                       return Row(
                         children: [
                           Expanded(child: heading),
@@ -187,16 +184,27 @@ class _ReportsScreenState extends State<ReportsScreen>
                     },
                   ),
                 ),
-                SalesNoticeBanner(
-                  tone: SalesStatusTone.info,
-                  title: isArabic
-                      ? 'تنبيه حداثة البيانات'
-                      : 'Data freshness notice',
-                  message: isArabic
-                      ? 'قد يتأخر عرض الإسقاط غير المتزامن لبضع دقائق.'
-                      : 'Asynchronous projection data may be a few minutes stale.',
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: tokens.spacing.medium,
+                    end: tokens.spacing.medium,
+                    bottom: tokens.spacing.small,
+                  ),
+                  child: SalesNoticeBanner(
+                    tone: SalesStatusTone.info,
+                    title: isArabic
+                        ? 'تنبيه حداثة البيانات'
+                        : 'Data freshness notice',
+                    message: isArabic
+                        ? 'قد يتأخر عرض الإسقاط غير المتزامن لبضع دقائق.'
+                        : 'Asynchronous projection data may be a few minutes stale.',
+                  ),
                 ),
-                TabBar(
+              ),
+              SliverToBoxAdapter(
+                child: TabBar(
                   controller: _tabController,
                   tabs: [
                     Tab(text: isArabic ? 'ملخص المبيعات' : 'Sales summary'),
@@ -208,23 +216,21 @@ class _ReportsScreenState extends State<ReportsScreen>
                     Tab(text: isArabic ? 'أعمار الديون' : 'Commercial aging'),
                   ],
                 ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      SalesSummaryTab(
-                        initialFrom: widget.initialFrom,
-                        initialTo: widget.initialTo,
-                        controller: _controller,
-                      ),
-                      FulfillmentBacklogTab(controller: _controller),
-                      CommercialAgingTab(
-                        initialPage: widget.initialPage,
-                        initialPageSize: widget.initialPageSize,
-                        controller: _controller,
-                      ),
-                    ],
-                  ),
+              ),
+            ],
+            body: TabBarView(
+              controller: _tabController,
+              children: [
+                SalesSummaryTab(
+                  initialFrom: widget.initialFrom,
+                  initialTo: widget.initialTo,
+                  controller: _controller,
+                ),
+                FulfillmentBacklogTab(controller: _controller),
+                CommercialAgingTab(
+                  initialPage: widget.initialPage,
+                  initialPageSize: widget.initialPageSize,
+                  controller: _controller,
                 ),
               ],
             ),

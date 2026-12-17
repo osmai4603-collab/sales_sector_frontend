@@ -179,13 +179,14 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: tokens.spacing.small,
                   children: [
-                    Expanded(
-                      child: Text(
-                        isArabic ? 'حاسبة التسعير' : 'Pricing Simulator',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
+                    Text(
+                      isArabic ? 'حاسبة التسعير' : 'Pricing Simulator',
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     TextButton.icon(
                       onPressed: _reset,
@@ -194,111 +195,120 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
                     ),
                   ],
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child:
-                          BlocBuilder<
-                            CustomersController,
-                            PagedState<CustomerViewModel>
-                          >(
-                            bloc: _customersController,
-                            builder: (context, state) {
-                              final customers =
-                                  state is PagedSuccess<CustomerViewModel>
-                                  ? state.items
-                                  : state
-                                        is PagedLoadingNextPage<
-                                          CustomerViewModel
-                                        >
-                                  ? state.items
-                                  : state is PagedRefreshing<CustomerViewModel>
-                                  ? state.items
-                                  : const <CustomerViewModel>[];
-                              return DropdownButtonFormField<CustomerViewModel>(
-                                initialValue: _customer,
-                                decoration: InputDecoration(
-                                  labelText: isArabic ? 'العميل' : 'Customer',
-                                ),
-                                items: customers
-                                    .map(
-                                      (customer) => DropdownMenuItem(
-                                        value: customer,
-                                        child: Text(customer.name),
-                                      ),
-                                    )
-                                    .toList(growable: false),
-                                onChanged: (customer) {
-                                  if (customer == null) return;
-                                  setState(() {
-                                    _customer = customer;
-                                    _currency = customer.defaultCurrency;
-                                  });
-                                },
-                              );
-                            },
-                          ),
-                    ),
-                    SizedBox(width: tokens.spacing.small),
-                    Expanded(
-                      child:
-                          BlocBuilder<
-                            CatalogController,
-                            AsyncViewState<List<SellableItemViewModel>>
-                          >(
-                            bloc: _catalogController,
-                            builder: (context, state) {
-                              final products =
-                                  state
-                                      is AsyncSuccess<
-                                        List<SellableItemViewModel>
-                                      >
-                                  ? state.data
-                                        .where((product) => product.isSellable)
-                                        .toList(growable: false)
-                                  : const <SellableItemViewModel>[];
-                              return Row(
-                                children: [
-                                  Expanded(
-                                    child:
-                                        DropdownButtonFormField<
-                                          SellableItemViewModel
-                                        >(
-                                          initialValue: _selectedProduct,
-                                          decoration: InputDecoration(
-                                            labelText: isArabic
-                                                ? 'الصنف'
-                                                : 'Product',
-                                          ),
-                                          items: products
-                                              .map(
-                                                (product) => DropdownMenuItem(
-                                                  value: product,
-                                                  child: Text(product.name),
-                                                ),
-                                              )
-                                              .toList(growable: false),
-                                          onChanged: (product) => setState(
-                                            () => _selectedProduct = product,
-                                          ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final customerField =
+                        BlocBuilder<
+                          CustomersController,
+                          PagedState<CustomerViewModel>
+                        >(
+                          bloc: _customersController,
+                          builder: (context, state) {
+                            final customers =
+                                state is PagedSuccess<CustomerViewModel>
+                                ? state.items
+                                : state
+                                      is PagedLoadingNextPage<CustomerViewModel>
+                                ? state.items
+                                : state is PagedRefreshing<CustomerViewModel>
+                                ? state.items
+                                : const <CustomerViewModel>[];
+                            return DropdownButtonFormField<CustomerViewModel>(
+                              initialValue: _customer,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: isArabic ? 'العميل' : 'Customer',
+                              ),
+                              items: customers
+                                  .map(
+                                    (customer) => DropdownMenuItem(
+                                      value: customer,
+                                      child: Text(customer.name),
+                                    ),
+                                  )
+                                  .toList(growable: false),
+                              onChanged: (customer) {
+                                if (customer == null) return;
+                                setState(() {
+                                  _customer = customer;
+                                  _currency = customer.defaultCurrency;
+                                });
+                              },
+                            );
+                          },
+                        );
+                    final productField =
+                        BlocBuilder<
+                          CatalogController,
+                          AsyncViewState<List<SellableItemViewModel>>
+                        >(
+                          bloc: _catalogController,
+                          builder: (context, state) {
+                            final products =
+                                state
+                                    is AsyncSuccess<List<SellableItemViewModel>>
+                                ? state.data
+                                      .where((product) => product.isSellable)
+                                      .toList(growable: false)
+                                : const <SellableItemViewModel>[];
+                            return Row(
+                              children: [
+                                Expanded(
+                                  child:
+                                      DropdownButtonFormField<
+                                        SellableItemViewModel
+                                      >(
+                                        initialValue: _selectedProduct,
+                                        isExpanded: true,
+                                        decoration: InputDecoration(
+                                          labelText: isArabic
+                                              ? 'الصنف'
+                                              : 'Product',
                                         ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  IconButton(
-                                    onPressed: _selectedProduct == null
-                                        ? null
-                                        : _addLine,
-                                    tooltip: isArabic
-                                        ? 'إضافة سطر'
-                                        : 'Add line',
-                                    icon: const Icon(Icons.add),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                    ),
-                  ],
+                                        items: products
+                                            .map(
+                                              (product) => DropdownMenuItem(
+                                                value: product,
+                                                child: Text(product.name),
+                                              ),
+                                            )
+                                            .toList(growable: false),
+                                        onChanged: (product) => setState(
+                                          () => _selectedProduct = product,
+                                        ),
+                                      ),
+                                ),
+                                SizedBox(width: tokens.spacing.extraSmall),
+                                IconButton(
+                                  onPressed: _selectedProduct == null
+                                      ? null
+                                      : _addLine,
+                                  tooltip: isArabic ? 'إضافة سطر' : 'Add line',
+                                  icon: const Icon(Icons.add),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+
+                    if (constraints.maxWidth < SalesLayout.compactBreakpoint) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          customerField,
+                          SizedBox(height: tokens.spacing.small),
+                          productField,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: customerField),
+                        SizedBox(width: tokens.spacing.small),
+                        Expanded(child: productField),
+                      ],
+                    );
+                  },
                 ),
                 SizedBox(height: tokens.spacing.small),
                 Expanded(
@@ -403,8 +413,11 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
                       ),
                 ),
                 SizedBox(height: tokens.spacing.small),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  runAlignment: WrapAlignment.end,
+                  spacing: tokens.spacing.small,
+                  runSpacing: tokens.spacing.small,
                   children: [
                     FilledButton.icon(
                       onPressed: _lines.isEmpty ? null : _calculate,

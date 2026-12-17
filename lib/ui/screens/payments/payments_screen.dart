@@ -404,15 +404,16 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: tokens.spacing.small,
                     children: [
-                      Expanded(
-                        child: Text(
-                          isArabic
-                              ? 'المدفوعات والاسترداد'
-                              : 'Payments & refunds',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
+                      Text(
+                        isArabic
+                            ? 'المدفوعات والاسترداد'
+                            : 'Payments & refunds',
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       TextButton.icon(
                         key: const ValueKey('payments-back-to-invoices'),

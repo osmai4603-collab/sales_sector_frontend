@@ -47,12 +47,15 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
 
   Future<bool> _confirmClose() async {
     if (!_dirty) return true;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     return SalesConfirmDialog.show(
       context,
-      title: 'Discard draft?',
-      message: 'The unsaved product draft will be lost.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep editing',
+      title: isArabic ? 'تجاهل المسودة؟' : 'Discard draft?',
+      message: isArabic
+          ? 'سيتم فقدان مسودة المنتج غير المحفوظة.'
+          : 'The unsaved product draft will be lost.',
+      confirmLabel: isArabic ? 'تجاهل' : 'Discard',
+      cancelLabel: isArabic ? 'متابعة التحرير' : 'Keep editing',
     );
   }
 
@@ -61,8 +64,7 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
   }
 
   Future<void> _save() async {
-    if (_submitting ||
-        !(_formKey.currentState?.validate() ?? false)) {
+    if (_submitting || !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
     setState(() => _submitting = true);
@@ -91,6 +93,9 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
   Widget build(BuildContext context) {
     final tokens = SalesThemeTokens.of(context);
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final drawerWidth = MediaQuery.sizeOf(context).width < 600
+        ? MediaQuery.sizeOf(context).width
+        : 420.0;
 
     return PopScope(
       canPop: false,
@@ -102,7 +107,7 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
         elevation: 8,
         color: tokens.colors.bgSurface,
         child: SizedBox(
-          width: 420,
+          width: drawerWidth,
           child: SafeArea(
             child: Form(
               key: _formKey,
@@ -137,7 +142,7 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(labelText: 'SKU'),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Required'
+                        ? (isArabic ? 'مطلوب' : 'Required')
                         : null,
                   ),
                   SizedBox(height: tokens.spacing.small),
@@ -146,7 +151,9 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(labelText: 'ItemRef'),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'ItemRef is required'
+                        ? (isArabic
+                              ? 'معرف الصنف مطلوب'
+                              : 'ItemRef is required')
                         : null,
                   ),
                   SizedBox(height: tokens.spacing.small),
@@ -156,13 +163,15 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
                       labelText: 'Name / الاسم',
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Required'
+                        ? (isArabic ? 'مطلوب' : 'Required')
                         : null,
                   ),
                   SizedBox(height: tokens.spacing.small),
                   DropdownButtonFormField<String>(
                     initialValue: _itemType,
-                    decoration: const InputDecoration(labelText: 'Item Type'),
+                    decoration: InputDecoration(
+                      labelText: isArabic ? 'نوع الصنف' : 'Item Type',
+                    ),
                     items: const [
                       DropdownMenuItem(
                         value: ItemType.goods,
@@ -188,8 +197,11 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
                       controller: _baseUomController,
                       textDirection: TextDirection.ltr,
                       decoration: const InputDecoration(labelText: 'BaseUOMID'),
-                      validator: (value) => value == null || value.trim().isEmpty
-                          ? 'BaseUOMID is required'
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? (isArabic
+                                ? 'معرف وحدة القياس مطلوب'
+                                : 'BaseUOMID is required')
                           : null,
                     )
                   else
@@ -206,10 +218,11 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
                             ),
                           )
                           .toList(),
-                      validator: (value) =>
-                          value == null || value.isEmpty
-                              ? 'BaseUOMID is required'
-                              : null,
+                      validator: (value) => value == null || value.isEmpty
+                          ? (isArabic
+                                ? 'معرف وحدة القياس مطلوب'
+                                : 'BaseUOMID is required')
+                          : null,
                       onChanged: (value) {
                         _baseUomController.text = value ?? '';
                         setState(() => _dirty = true);
@@ -232,7 +245,9 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
                     validator: (value) {
                       if (_isSellable &&
                           (value == null || value.trim().isEmpty)) {
-                        return 'TaxCode is required when IsSellable is true';
+                        return isArabic
+                            ? 'رمز الضريبة مطلوب للمنتجات القابلة للبيع'
+                            : 'TaxCode is required when IsSellable is true';
                       }
                       return null;
                     },
@@ -254,7 +269,9 @@ class _CreateProductDrawerState extends State<CreateProductDrawer> {
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : Text(isArabic ? 'حفظ' : 'Save'),
                         ),

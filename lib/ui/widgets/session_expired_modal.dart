@@ -17,9 +17,9 @@ class SessionExpiredModalOverlay extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Card(
-            margin: const EdgeInsets.all(24),
+            margin: EdgeInsets.all(tokens.spacing.largeMedium),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(tokens.spacing.largeMedium),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -28,13 +28,13 @@ class SessionExpiredModalOverlay extends StatelessWidget {
                     isArabic ? 'انتهت الجلسة' : 'Session expired',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: tokens.spacing.smallMedium),
                   Text(
                     isArabic
                         ? 'تعذر التحقق من جلستك. ستبقى الحالة الحالية في الذاكرة.'
                         : 'Your session could not be verified. Your current state will remain in memory.',
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: tokens.spacing.largeMedium),
                   FilledButton(
                     onPressed: onReauthenticate,
                     child: Text(

@@ -126,10 +126,7 @@ class SalesNoticeBanner extends StatelessWidget {
                               _copy(context, correlationId!, copiedMessage),
                           icon: const Icon(Icons.copy_all_outlined, size: 18),
                           color: foreground,
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size.square(28),
-                            padding: EdgeInsets.zero,
-                          ),
+                          style: IconButton.styleFrom(padding: EdgeInsets.zero),
                         ),
                       ],
                     ),

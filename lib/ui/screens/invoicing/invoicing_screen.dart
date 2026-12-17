@@ -145,7 +145,6 @@ class SalesInvoice {
     lines: lines,
     notes: notes ?? this.notes,
   );
-
 }
 
 class InvoicingScreen extends StatefulWidget {
@@ -233,8 +232,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
 
   SalesInvoice _fromViewModel(SalesInvoiceViewModel invoice) {
     final places = CurrencyPlaces.placesFor(invoice.currency);
-    InvoiceCommercialStatus commercialStatus =
-        InvoiceCommercialStatus.draft;
+    InvoiceCommercialStatus commercialStatus = InvoiceCommercialStatus.draft;
     if (invoice.commercialStatus == CommercialStatus.commercialPosted ||
         invoice.commercialStatus == CommercialStatus.approved) {
       commercialStatus = InvoiceCommercialStatus.commercialPosted;
@@ -347,9 +345,9 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
         });
         widget.onApproveAndPost?.call(updated);
       } else if (result is CommandFailure<SalesInvoiceViewModel>) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_formatApiError(result.error))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_formatApiError(result.error))));
       }
       return;
     }
@@ -410,7 +408,10 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
             validator: (value) {
               DecimalMoney? parsed;
               try {
-                parsed = DecimalMoney.parse(value?.trim() ?? '', places: places);
+                parsed = DecimalMoney.parse(
+                  value?.trim() ?? '',
+                  places: places,
+                );
               } catch (_) {
                 parsed = null;
               }
@@ -497,7 +498,9 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
         }
         final serverNote = result.result;
         if (serverNote.creditNoteNumber.isNotEmpty) {
-          final serverNoteModel = note.copyWithNumber(serverNote.creditNoteNumber);
+          final serverNoteModel = note.copyWithNumber(
+            serverNote.creditNoteNumber,
+          );
           setState(() {
             _invoices[_selectedIndex] = _invoice.copyWith(
               notes: [..._invoice.notes, serverNoteModel],
@@ -556,7 +559,10 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
     final tokens = SalesThemeTokens.of(context);
     final isWide = MediaQuery.sizeOf(context).width >= 960;
     if (widget.invoices == null) {
-      return BlocBuilder<InvoicingController, PagedState<SalesInvoiceViewModel>>(
+      return BlocBuilder<
+        InvoicingController,
+        PagedState<SalesInvoiceViewModel>
+      >(
         bloc: _controller!,
         builder: (context, state) {
           if (state is PagedLoadingFirstPage<SalesInvoiceViewModel>) {
@@ -568,7 +574,9 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
             return SafeArea(
               child: Center(
                 child: SalesNoticeBanner(
-                  title: _isArabic ? 'تعذر تحميل الفواتير' : 'Unable to load invoices',
+                  title: _isArabic
+                      ? 'تعذر تحميل الفواتير'
+                      : 'Unable to load invoices',
                   message: _formatApiError(state.error),
                   tone: SalesStatusTone.danger,
                 ),
@@ -578,7 +586,9 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
           if (state is PagedEmpty<SalesInvoiceViewModel>) {
             return SafeArea(
               child: Center(
-                child: Text(_isArabic ? 'لا توجد فواتير.' : 'No invoices found'),
+                child: Text(
+                  _isArabic ? 'لا توجد فواتير.' : 'No invoices found',
+                ),
               ),
             );
           }
@@ -591,7 +601,9 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
           if (_invoices.isEmpty) {
             return SafeArea(
               child: Center(
-                child: Text(_isArabic ? 'لا توجد فواتير.' : 'No invoices found'),
+                child: Text(
+                  _isArabic ? 'لا توجد فواتير.' : 'No invoices found',
+                ),
               ),
             );
           }
@@ -736,8 +748,8 @@ class _InvoiceList extends StatelessWidget {
     final tokens = SalesThemeTokens.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final tableWidth = constraints.maxWidth < 1600
-            ? 1600.0
+        final tableWidth = constraints.maxWidth < 760
+            ? 760.0
             : constraints.maxWidth;
         return Card(
           margin: EdgeInsets.zero,
@@ -1124,7 +1136,8 @@ class _InvoiceActions extends StatelessWidget {
               label: isArabic ? 'إصدار إشعار دائن' : 'Issue Credit Note',
               icon: Icons.remove_circle_outline,
               tone: SalesButtonTone.secondary,
-              onPressed: !invoice.remainingCreditAmount.isZero &&
+              onPressed:
+                  !invoice.remainingCreditAmount.isZero &&
                       !invoice.remainingCreditAmount.isNegative
                   ? onCreditNote
                   : null,

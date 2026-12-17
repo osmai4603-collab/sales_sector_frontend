@@ -347,13 +347,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       constraints: const BoxConstraints(
                         maxWidth: SalesLayout.maxContentWidth,
                       ),
-                      child: Row(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: tokens.spacing.small,
                         children: [
-                          Expanded(
-                            child: Text(
-                              isArabic ? 'العملاء' : 'Customers',
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
+                          Text(
+                            isArabic ? 'العملاء' : 'Customers',
+                            style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           if (widget.canCreate)
                             FilledButton.icon(
@@ -506,18 +507,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
                               tokens.spacing.medium,
                             ),
                             children: [
-                              SizedBox(
-                                height: filtered.isEmpty
-                                    ? 96
-                                    : (filtered.length * 104)
-                                          .clamp(104, 416)
-                                          .toDouble(),
-                                child: _CustomerList(
-                                  customers: filtered,
-                                  selectedCustomerId: _selectedCustomerId,
-                                  isArabic: isArabic,
-                                  onSelected: _selectCustomer,
-                                ),
+                              _CustomerList(
+                                customers: filtered,
+                                selectedCustomerId: _selectedCustomerId,
+                                isArabic: isArabic,
+                                shrinkWrap: true,
+                                onSelected: _selectCustomer,
                               ),
                               SizedBox(height: tokens.spacing.medium),
                               if (selected != null)
@@ -529,9 +524,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 )
                               else if (detailState
                                   is AsyncLoading<CustomerViewModel>)
-                                const Card(
+                                Card(
                                   child: Padding(
-                                    padding: EdgeInsets.all(24),
+                                    padding: EdgeInsets.all(
+                                      tokens.spacing.largeMedium,
+                                    ),
                                     child: Center(
                                       child: CircularProgressIndicator(),
                                     ),
@@ -541,7 +538,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                   is AsyncFailure<CustomerViewModel>)
                                 Card(
                                   child: Padding(
-                                    padding: const EdgeInsets.all(16),
+                                    padding: EdgeInsets.all(
+                                      tokens.spacing.medium,
+                                    ),
                                     child: SalesNoticeBanner(
                                       title: isArabic
                                           ? 'تعذر تحميل تفاصيل العميل'
@@ -597,7 +596,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                           is AsyncFailure<CustomerViewModel>
                                     ? Card(
                                         child: Padding(
-                                          padding: const EdgeInsets.all(16),
+                                          padding: EdgeInsets.all(
+                                            tokens.spacing.medium,
+                                          ),
                                           child: SalesNoticeBanner(
                                             title: isArabic
                                                 ? 'تعذر تحميل تفاصيل العميل'
@@ -638,7 +639,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   child: GestureDetector(
                     onTap: () {},
                     child: ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.35),
+                      color: tokens.colors.textPrimary.withValues(alpha: 0.35),
                     ),
                   ),
                 ),
@@ -668,12 +669,14 @@ class _CustomerList extends StatelessWidget {
     required this.selectedCustomerId,
     required this.isArabic,
     required this.onSelected,
+    this.shrinkWrap = false,
   });
 
   final List<Customer> customers;
   final String? selectedCustomerId;
   final bool isArabic;
   final ValueChanged<Customer> onSelected;
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
@@ -694,6 +697,8 @@ class _CustomerList extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: ListView.separated(
+        shrinkWrap: shrinkWrap,
+        physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
         itemCount: customers.length,
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
