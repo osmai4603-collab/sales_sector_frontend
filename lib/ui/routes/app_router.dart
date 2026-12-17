@@ -6,6 +6,7 @@ import '../layouts/app_shell.dart';
 import '../state/app_ui_state_controller.dart';
 import '../widgets/dirty_form_guard.dart';
 import '../widgets/global_error_controller.dart';
+import '../screens/auth/login_screen.dart';
 import '../screens/reports/reports_screen.dart';
 import '../screens/catalog/product_catalog_screen.dart';
 import '../screens/pricing/pricing_simulator_screen.dart';
@@ -54,14 +55,19 @@ class AppRouter {
     redirect: (context, state) {
       final scope = sessionController.scope;
       if (sessionController.isExpired) {
-        if (state.uri.path == '/unauthenticated') {
+        if (state.uri.path == AppRoutes.login ||
+            state.uri.path == '/unauthenticated') {
           return AppRoutes.reports;
         }
         return null;
       }
       if (!scope.isAuthenticated) {
-        if (state.uri.path == '/unauthenticated') return null;
-        return '/unauthenticated';
+        if (state.uri.path == AppRoutes.login) return null;
+        return AppRoutes.login;
+      }
+      if (state.uri.path == AppRoutes.login ||
+          state.uri.path == '/unauthenticated') {
+        return AppRoutes.reports;
       }
 
       const routePermissions = <String, List<String>>{
@@ -93,10 +99,13 @@ class AppRouter {
     },
     routes: [
       GoRoute(
+        path: AppRoutes.login,
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
         path: '/unauthenticated',
-        builder: (context, state) => const Scaffold(
-          body: Center(child: Text('Authentication required')),
-        ),
+        redirect: (context, state) => AppRoutes.login,
       ),
       ShellRoute(
         builder: (context, state, child) {

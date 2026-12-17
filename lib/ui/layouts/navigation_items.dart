@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/network/session_controller.dart';
 import '../routes/app_routes.dart';
 
 @immutable
@@ -167,6 +168,15 @@ abstract final class NavigationItems {
   ];
 
   static bool isVisible(List<String> itemPermissions, Set<String> roles) {
-    return itemPermissions.any(roles.contains);
+    if (roles.contains('System Administrator') ||
+        roles.contains('system.admin') ||
+        roles.contains('*')) {
+      return true;
+    }
+    final rolePermissions = SessionScope.permissionsForRoles(roles);
+    return itemPermissions.any(
+      (permission) =>
+          roles.contains(permission) || rolePermissions.contains(permission),
+    );
   }
 }

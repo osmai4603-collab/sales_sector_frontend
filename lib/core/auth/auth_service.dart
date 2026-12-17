@@ -16,6 +16,7 @@ class AuthService {
     final result = await _repository.login(username, password);
     if (result.isSuccess) {
       await _tokenStorage.saveSessionFromAuth(result.data);
+      _tokenStorage.markRestored();
     }
     return result;
   }

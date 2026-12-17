@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Sales Sector Frontend (Linux Dev)",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "debug",
+      "program": "lib/main.dart",
+      "deviceId": "linux",
+      "toolArgs": [
+        "--dart-define=APP_ENV=dev",
+        "--dart-define=API_BASE_URL=http://127.0.0.1:8080"
+      ]
+    }
+  ]
+}

@@ -6,9 +6,34 @@ import 'package:sales_sector_frontend/core/di/injection.dart';
 import 'package:sales_sector_frontend/core/network/session_controller.dart';
 import 'package:sales_sector_frontend/ui/layouts/app_shell.dart';
 import 'package:sales_sector_frontend/ui/layouts/app_sidebar.dart';
+import 'package:sales_sector_frontend/ui/layouts/navigation_items.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('sidebar shows destinations for backend role names', () {
+    expect(
+      NavigationItems.isVisible(
+        const ['sales.read'],
+        const {'Sales Accountant'},
+      ),
+      isTrue,
+    );
+    expect(
+      NavigationItems.isVisible(
+        const ['sales.modify'],
+        const {'System Administrator'},
+      ),
+      isTrue,
+    );
+    expect(
+      NavigationItems.isVisible(
+        const ['sales.modify'],
+        const {'Sales Auditor'},
+      ),
+      isFalse,
+    );
+  });
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await configureDependencies();

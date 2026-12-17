@@ -22,8 +22,48 @@ class SessionScope {
 
   bool get isAuthenticated => authenticated;
 
-  bool hasPermission(String permission) =>
-      permissions.contains(permission) || roles.contains(permission);
+  static const _rolePermissions = <String, Set<String>>{
+    'Sales Representative': {'sales.read', 'sales.create'},
+    'Sales Manager': {
+      'sales.read',
+      'sales.create',
+      'sales.modify',
+      'sales.approve',
+      'pricing.read',
+      'discount.approve',
+    },
+    'Sales Accountant': {'sales.read', 'pricing.read'},
+    'Cashier': {'sales.read', 'sales.payment.record'},
+    'Sales Auditor': {
+      'sales.read',
+      'pricing.read',
+      'customer.read',
+      'audit.read',
+    },
+    'Integration Operator': {'integration.retry', 'integration.reconcile'},
+    'System Administrator': {'system.admin'},
+  };
+
+  static Set<String> permissionsForRoles(Iterable<String> roles) {
+    final permissions = <String>{};
+    for (final role in roles) {
+      permissions.addAll(_rolePermissions[role] ?? const {});
+    }
+    return permissions;
+  }
+
+  bool hasPermission(String permission) {
+    final rolePermissions = permissionsForRoles(roles);
+    final isSystemAdmin =
+        roles.contains('System Administrator') ||
+        roles.contains('system.admin') ||
+        roles.contains('*') ||
+        permissions.contains('system.admin');
+    return isSystemAdmin ||
+        permissions.contains(permission) ||
+        roles.contains(permission) ||
+        rolePermissions.contains(permission);
+  }
 
   bool hasAnyPermission(List<String> required) => required.any(hasPermission);
 

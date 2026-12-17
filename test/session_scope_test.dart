@@ -49,6 +49,19 @@ void main() {
     expect(scope.isAuthenticated, isFalse);
   });
 
+  test('backend role names grant matching route permissions', () {
+    const manager = SessionScope(roles: {'Sales Manager'}, authenticated: true);
+    const administrator = SessionScope(
+      roles: {'System Administrator'},
+      authenticated: true,
+    );
+
+    expect(manager.hasAnyPermission(['sales.read']), isTrue);
+    expect(manager.hasAnyPermission(['sales.modify']), isTrue);
+    expect(administrator.hasAnyPermission(['sales.read']), isTrue);
+    expect(administrator.hasAnyPermission(['sales.modify']), isTrue);
+  });
+
   testWidgets('reauthentication failure does not restore the session', (
     tester,
   ) async {
@@ -75,7 +88,9 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('unauthenticated router access fails closed', (tester) async {
+  testWidgets('unauthenticated router access opens the login screen', (
+    tester,
+  ) async {
     final preferences = sl<SharedPreferences>();
     final uiState = AppUiStateController(preferences: preferences);
     final controller = SessionController();
@@ -92,11 +107,9 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1000));
 
-    expect(find.text('Authentication required'), findsOneWidget);
-    expect(
-      appRouter.router.routeInformationProvider.value.uri.path,
-      '/unauthenticated',
-    );
+    expect(find.text('Sign in'), findsWidgets);
+    expect(find.byType(TextFormField), findsNWidgets(2));
+    expect(appRouter.router.routeInformationProvider.value.uri.path, '/login');
 
     appRouter.dispose();
     uiState.dispose();

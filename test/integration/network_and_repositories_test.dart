@@ -210,7 +210,7 @@ void main() {
       isTrue,
     );
 
-    expect(network.calls, contains('POST /auth/login'));
+    expect(network.calls, contains('POST /api/v1/auth/login'));
     expect(network.calls, contains('GET /api/v1/customers'));
     expect(network.calls, contains('GET /api/v1/products'));
     expect(network.calls, contains('POST /api/v1/pricing/quotes'));

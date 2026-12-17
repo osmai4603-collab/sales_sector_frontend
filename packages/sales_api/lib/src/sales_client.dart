@@ -52,7 +52,7 @@ class SalesClient {
   /// expose `/auth/*` routes.
   Future<ApiResult<UserAuth>> login(String username, String password) async {
     final result = await _api.post(
-      endpoint: '/auth/login',
+      endpoint: SalesApiPaths.authLogin,
       data: {'username': username, 'password': password},
       fromJson: UserAuth.fromJson,
     );
@@ -64,7 +64,7 @@ class SalesClient {
 
   Future<ApiResult<bool>> logout() async {
     final result = await _api.post(
-      endpoint: '/auth/logout',
+      endpoint: SalesApiPaths.authLogout,
       fromJson: (data) => data['logout'] == true,
     );
     if (result.isSuccess) {
@@ -75,10 +75,8 @@ class SalesClient {
 
   Future<ApiResult<UserAuth>> refreshToken({String? refreshToken}) async {
     final result = await _api.post(
-      endpoint: '/auth/refresh',
-      data: refreshToken == null
-          ? null
-          : {'refresh_token': refreshToken},
+      endpoint: SalesApiPaths.authRefresh,
+      data: refreshToken == null ? null : {'refresh_token': refreshToken},
       fromJson: UserAuth.fromJson,
     );
     if (result.isSuccess) {

@@ -6,6 +6,10 @@
 abstract final class SalesApiPaths {
   static const v1 = '/api/v1';
 
+  static const authLogin = '$v1/auth/login';
+  static const authLogout = '$v1/auth/logout';
+  static const authRefresh = '$v1/auth/refresh';
+
   static const customers = '$v1/customers';
   static String customer(String id) => '$customers/$id';
   static String customerStatus(String id) => '${customer(id)}/status';

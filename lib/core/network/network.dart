@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sales_api/sales_api.dart';
 import 'interceptors/auth_interceptor.dart';
 import 'interceptors/retry_interceptor.dart';
+import 'interceptors/safe_logging_interceptor.dart';
 import 'network_config.dart';
 import 'session_controller.dart';
 import 'token_storage_provider.dart';
@@ -67,17 +68,7 @@ final class SalesNetworkApi implements NetworkAPI {
     }
 
     if (kDebugMode) {
-      _dio.interceptors.add(
-        LogInterceptor(
-          request: false,
-          requestHeader: false,
-          requestBody: false,
-          responseHeader: false,
-          responseBody: false,
-          error: false,
-          logPrint: (_) {},
-        ),
-      );
+      _dio.interceptors.add(SafeLoggingInterceptor());
     }
   }
 

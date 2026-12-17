@@ -1,4 +1,5 @@
 abstract final class AppRoutes {
+  static const login = '/login';
   static const reports = '/reports';
   static const customers = '/customers';
   static const customerDetail = '/customers/:id';
