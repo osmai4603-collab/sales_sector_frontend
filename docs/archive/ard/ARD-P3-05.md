@@ -1,13 +1,32 @@
-# ARD-P3-05 — Invoicing and Adjustment Notes
+# ARD-P3-05 - Sales Orders and Approvals Integration
 
-- **Phase/task:** P3 / P3-05 (`SCR-008`)
-- **Status:** Verified
-- **Date:** 2026-12-11
+- **الحالة:** معتمدة
+- **المهمة:** P3-05
+- **التاريخ:** 2026-12-17
+- **النطاق:** أوامر البيع، الاعتمادات، فصل الواجبات، والائتمان
 
-## Decision
+## القرار
 
-Keep invoice and adjustment-note previews in the shared route structure, preserve creator separation-of-duties checks, and expose links to payments and returns.
+اعتمدت تكامل دورة أوامر البيع عبر `OrdersController` و`OrdersRepository`
+وأزيلت البيانات التجريبية ومسارات التحديث المحلي من شاشة الإنتاج.
 
-## Implementation and verification
+- ربطت شاشة أوامر البيع بتحميل القائمة والحالة التفصيلية عبر الخادم.
+- أزيلت `SalesOrderData.sample()` وحسابات المبالغ باستخدام `double`.
+- استخدمت نماذج أوامر واعتمادات مرتبطة بـ `SalesOrderViewModel` و`DecimalMoney`.
+- عرضت حالة الأمر وحالة التنفيذ والفوترة والدفع كأبعاد مستقلة.
+- نفذت إنشاء الأمر وتأكيده واعتماده وإلغائه عبر Controller ومفاتيح `Idempotency-Key`.
+- احتفظت بحوار التأكيد غير القابل للتراجع للإلغاء.
+- عرضت أخطاء الخادم الواضحة، بما فيها حالات SoD والائتمان ورسائل المعايرة و`correlation_id`.
+- استخدمت معرف المستخدم الحالي لمنع اعتماد الطلب الذي يرسله المستخدم نفسه.
 
-`lib/ui/screens/invoicing/invoicing_screen.dart` implements invoice/credit/debit note preview and SoD feedback. `test/invoicing_screen_test.dart` covers creator checks, note limits, local note creation, and links to payments/returns. The full suite passes; see [ARD-P5-02](ARD-P5-02.md).
+## التحقق
+
+- نجح `flutter test test/ui/screens/orders/sales_orders_screen_test.dart`.
+- نجحت اختبارات SoD ومنع الاعتماد الذاتي وحوار إلغاء الأمر.
+- نجح `flutter analyze lib/application/features/orders/orders_controller.dart lib/ui/screens/orders test/ui/screens/orders/sales_orders_screen_test.dart`.
+- تأكد فحص المصدر من عدم وجود `SalesOrderData.sample()` في مسار أوامر البيع.
+- نجح فحص مصدر قبول P3-05 وتحديث سجل الخطة.
+
+## الاعتماد
+
+اعتمدت P3-05 في سجل الخطة التنفيذية بعد اجتياز تكامل أوامر البيع والاعتمادات والاختبارات والفحص المصدرية.

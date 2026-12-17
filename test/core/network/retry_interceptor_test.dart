@@ -145,25 +145,30 @@ void main() {
   });
 
   test(
-    'allows connection retry for unsafe write only with idempotency key',
+    'does not retry unsafe POST connection errors even with idempotency key',
     () async {
       final dio = Dio();
       final adapter = _SequenceAdapter([
         connectionError(RequestOptions(path: '/test', method: 'POST')),
-        const _MockResponse(200, '{"ok":true}'),
       ]);
       dio.httpClientAdapter = adapter;
       dio.interceptors.add(
         RetryInterceptor(dio: dio, maxRetries: 3, initialDelay: Duration.zero),
       );
 
-      final response = await dio.post<Object>(
-        '/test',
-        options: Options(headers: {'Idempotency-Key': 'fixed-key'}),
-      );
+      DioException? caught;
+      try {
+        await dio.post<Object>(
+          '/test',
+          options: Options(headers: {'Idempotency-Key': 'fixed-key'}),
+        );
+      } on DioException catch (error) {
+        caught = error;
+      }
 
-      expect(response.statusCode, 200);
-      expect(adapter.requestCount, 2);
+      expect(caught, isNotNull);
+      expect(caught!.requestOptions.extra['uncertain_result'], isTrue);
+      expect(adapter.requestCount, 1);
     },
   );
 

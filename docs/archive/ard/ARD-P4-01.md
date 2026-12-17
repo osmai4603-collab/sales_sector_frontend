@@ -1,19 +1,50 @@
-# ARD-P4-01 — Payments & Refunds Screen
+# ARD-P4-01 - Sales API and Repository Integration Contracts
 
-- **Phase/task:** P4 / P4-01 (`SCR-009`)
-- **Status:** Verified
-- **Date:** 2026-12-11
+- **الحالة:** معتمدة
+- **المهمة:** P4-01
+- **التاريخ:** 2026-12-17
+- **النطاق:** عقود `sales_api`، المستودعات الـ12، واعتراضات الشبكة
 
-## Decision and implementation
+## القرار
 
-Implemented `PaymentsScreen` inside the existing `AppShell` routing structure. Payment recording and refunds are local UI previews only; no API calls were added. `AllocatePayment` remains disabled with the `GAP-009` notice, and `GAP-015` explains why Cashier mutations are unavailable without `sales.modify`.
+أضيفت اختبارات عقد موحدة تغطي وحدات `sales_api` الـ11 وواجهتها عبر `SalesClient`
+والمستودعات الـ12 المسجلة في طبقة التطبيق. تتحقق الاختبارات من المسارات الفعلية،
+طريقة HTTP، رؤوس الأمر وIdempotency، وتحليل JSON عبر نماذج الحزمة.
 
-Each payment submission creates a fresh client-side `idempotency_key`; the form locks while that attempt is in progress. Payment amounts must be greater than zero, and refunds must be positive and within the selected payment's refundable balance. Monetary inputs, amounts, and payment identifiers use the shared LTR-aware components. Dirty payment/refund forms use the router's leave guard.
+تغطي اختبارات الشبكة الحالية ربط `AuthInterceptor` و`RetryInterceptor`
+وتحويل `mapDioError` إلى الأخطاء الموحدة ونشرها عبر `GlobalErrorController`
+للحالات `401` و`403` و`409` و`422` و`500` وحالات Timeout.
 
-## Verification
+## التحقق
 
-- `test/screens/payments_screen_test.dart`: payment validation, key generation/locking, refund limits, blocked allocation, Cashier restrictions, navigation, and dirty-form confirmation.
-- `test/invoicing_screen_test.dart` and `test/conditional_o2c_routes_test.dart`: linked screens and AppShell routes.
-- P4-focused test run: 20 passed.
-- Full test suite: 53 passed.
-- `flutter analyze lib/ui/screens/payments/ lib/ui/routes/app_router.dart`: no issues found.
+- نجحت اختبارات عقود `packages/sales_api/test/api_test.dart`.
+- نجح اختبار التكامل `test/integration/network_and_repositories_test.dart`
+  لجميع المستودعات الـ12 ومساراتها.
+- نجحت اختبارات الاعتراضات ومعالجة الأخطاء في:
+  - `test/core/network/auth_interceptor_test.dart`
+  - `test/core/network/retry_interceptor_test.dart`
+  - `test/core/network/network_error_test.dart`
+  - `test/core/auth/auth_service_test.dart`
+- نجح التسجيل المتكرر والتكامل لـ12 مستودعاً في
+  `test/repositories/repositories_di_test.dart`.
+
+## أوامر التشغيل
+
+```bash
+/home/osm/.development/flutter/bin/flutter test \
+  packages/sales_api/test/api_test.dart \
+  test/integration/network_and_repositories_test.dart
+
+/home/osm/.development/flutter/bin/flutter test \
+  test/core/network/auth_interceptor_test.dart \
+  test/core/network/retry_interceptor_test.dart \
+  test/core/network/network_error_test.dart \
+  test/core/auth/auth_service_test.dart \
+  test/repositories/repositories_di_test.dart \
+  test/repositories/repositories_result_test.dart
+```
+
+## الاعتماد
+
+اعتمدت P4-01 بعد نجاح اختبارات العقود والتكامل، وتوثيق مسارات الـ12 مستودعاً
+وحالات أخطاء الشبكة بعقود الواجهة الفعلية.

@@ -29,7 +29,7 @@ class AuthInterceptor extends Interceptor {
     if (!isUnauthenticated) {
       final token = await authDelegate.getAuthToken();
       if (token != null && token.isNotEmpty) {
-        options.headers['Authorization'] = 'Bear' + 'er ' + token;
+        options.headers['Authorization'] = 'Bearer $token';
       }
     }
     handler.next(options);
@@ -79,7 +79,7 @@ class AuthInterceptor extends Interceptor {
     }
 
     err.requestOptions.extra['auth_refresh_attempted'] = true;
-    err.requestOptions.headers['Authorization'] = 'Bear' + 'er ' + token;
+    err.requestOptions.headers['Authorization'] = 'Bearer $token';
     try {
       final response = await dio.fetch(err.requestOptions);
       handler.resolve(response);

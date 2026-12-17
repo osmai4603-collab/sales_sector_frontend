@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sales_sector_frontend/app/sales_app.dart';
 import 'package:sales_sector_frontend/core/di/injection.dart';
+import 'package:sales_sector_frontend/core/network/session_controller.dart';
 import 'package:sales_sector_frontend/core/themes/sales_core_theme.dart';
 import 'package:sales_sector_frontend/core/themes/sales_theme.dart';
 import 'package:sales_sector_frontend/core/widgets/sales_widgets.dart';
@@ -367,11 +368,11 @@ void main() {
       );
 
       await tester.tap(find.text('Open dialog'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1000));
       expect(find.text('Cancel order'), findsWidgets);
 
       await tester.tap(find.widgetWithText(SalesActionButton, 'Cancel order'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1000));
       expect(await confirmation, isTrue);
     });
 
@@ -408,15 +409,37 @@ void main() {
       SharedPreferences.setMockInitialValues({'sales.theme_mode': 'dark'});
       final preferences = await SharedPreferences.getInstance();
       await configureDependencies(preferences: preferences);
+      sl<SessionController>().restore(
+        const SessionScope(
+          tenantId: 'test-tenant',
+          companyId: 'test-company',
+          userId: 'test-user',
+          roles: {
+            'sales.read',
+            'sales.modify',
+            'sales.create',
+            'sales.approve',
+            'pricing.read',
+          },
+          permissions: {
+            'sales.read',
+            'sales.modify',
+            'sales.create',
+            'sales.approve',
+            'pricing.read',
+          },
+          authenticated: true,
+        ),
+      );
 
       await tester.pumpWidget(const SalesApp());
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1000));
 
       MaterialApp app = tester.widget(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.dark);
 
       await tester.tap(find.byIcon(Icons.light_mode_outlined));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1000));
 
       app = tester.widget(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.light);

@@ -239,8 +239,8 @@ Failure(ApiError)
 
 ## 14. المراجع المعتمدة
 
-- [خطة P2](../plans/frontend_production_integration_plan/P2_application_state_architecture.md)
-- [خطة التكامل الأم](../plans/frontend_production_integration_plan/frontend_production_integration_impl_plan.md)
+- [خطة P2 المؤرشفة](../archive/2026-12-frontend-production-integration/plans/P2_application_state_architecture.md)
+- [الخطة الأم المؤرشفة](../archive/2026-12-frontend-production-integration/plans/frontend_production_integration_impl_plan.md)
 - [مواصفة الباكند والتكامل](SALES_BACKEND_ARCHITECTURE_AND_INTEGRATION_SPEC_V1.md)
 - [سلسلة دورة O2C والأحداث](O2C_WORKFLOW_AND_EVENT_CHOREOGRAPHY.md)
 - [الثوابت المالية والمصطلحات](GLOSSARY_AND_FINANCIAL_INVARIANTS.md)

@@ -1,13 +1,29 @@
-# ARD-P2-03 — Pricing Simulator
+# ARD-P2-03 - Application Mappers
 
-- **Phase/task:** P2 / P2-03 (`SCR-004`)
-- **Status:** Verified
-- **Date:** 2026-12-11
+- **الحالة:** معتمدة
+- **المهمة:** P2-03
+- **التاريخ:** 2026-12-17
+- **النطاق:** محوّلات API إلى نماذج عرض ومخرجات الطلبات للعشر وحدات التجارية
 
-## Decision
+## القرار
 
-Keep pricing simulation within the shared shell and use common monetary, status, and theme components; no backend pricing calls are introduced in this phase.
+اعتمدت طبقة `lib/application/mappers/` وموديلات العرض المشتركة تحت
+`lib/application/models/` كحدود تطبيق للبيانات المالية والتحويلات الثنائية.
 
-## Implementation and verification
+- تستخدم نماذج العرض `DecimalMoney` لجميع المبالغ والكميات والنسب والخصومات والضرائب.
+- لا تستخدم نماذج العرض الجديدة `double`.
+- توفر المحوّلات دوال `fromApi(...)` و`toRequest(...)` لكل وحدة من الوحدات العشر.
+- تعالج القيم الاختيارية دون تحويل القيم الفارغة إلى قيم فعلية في حقولها الاختيارية.
+- تحافظ التواريخ والحقول النصية والتوابع الخاصة بالوحدة على عقد `sales_api`.
 
-`lib/ui/screens/pricing/` implements the simulator, line grid, and summary. `test/phase2_ready_screens_test.dart` verifies rendering and line add/remove interactions; `test/screens/integration_screen_smoke_test.dart` confirms route integration. The full suite passes; see [ARD-P5-02](ARD-P5-02.md).
+## الوحدات المغطاة
+
+العملاء، الكتالوج، التسعير، عروض الأسعار، الأوامر، التسليم، الفوترة،
+المدفوعات، المرتجعات، والتقارير.
+
+## التحقق
+
+- يحتوي `test/application/mappers/application_mappers_test.dart` على اختبارات للعشر وحدات.
+- تتحقق الاختبارات من دقة سلاسل عشرية تصل إلى ستة منازل وتفاصيل الطلب والاستجابة الحرجة.
+- نجح `flutter analyze` للطبقات والنماذج والاختبار المضاف.
+- نجح الاختبار المركّز لعشرة محوّلات؛ النتيجة: 10 اختبارات ناجحة.

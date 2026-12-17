@@ -49,7 +49,6 @@ class _SalesAppState extends State<SalesApp> {
   void dispose() {
     _uiState.removeListener(_onUiStateChanged);
     _appRouter.dispose();
-    _errorController.dispose();
     _uiState.dispose();
     super.dispose();
   }

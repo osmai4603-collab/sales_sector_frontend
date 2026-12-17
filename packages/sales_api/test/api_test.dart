@@ -3,6 +3,7 @@ import 'package:sales_api/sales_api.dart';
 
 class _RecordingNetworkApi implements NetworkAPI {
   String? endpoint;
+  String? method;
   Map<String, dynamic>? queryParameters;
   Map<String, dynamic>? headers;
   dynamic body;
@@ -14,6 +15,7 @@ class _RecordingNetworkApi implements NetworkAPI {
     Map<String, dynamic>? headers,
     required T Function(Map<String, dynamic>) fromJson,
   }) async {
+    method = 'GET';
     this.endpoint = endpoint;
     this.queryParameters = queryParameters;
     this.headers = headers;
@@ -27,6 +29,7 @@ class _RecordingNetworkApi implements NetworkAPI {
     Map<String, dynamic>? headers,
     required T Function(Map<String, dynamic>) fromJson,
   }) async {
+    method = 'GET';
     this.endpoint = endpoint;
     this.queryParameters = queryParameters;
     this.headers = headers;
@@ -39,6 +42,7 @@ class _RecordingNetworkApi implements NetworkAPI {
     Map<String, dynamic>? queryParameters,
     Map<String, dynamic>? headers,
   }) async {
+    method = 'GET';
     this.endpoint = endpoint;
     this.queryParameters = queryParameters;
     this.headers = headers;
@@ -54,6 +58,39 @@ class _RecordingNetworkApi implements NetworkAPI {
     void Function(int sent, int total)? onSendProgress,
     required T Function(Map<String, dynamic>) fromJson,
   }) async {
+    method = 'POST';
+    this.endpoint = endpoint;
+    this.queryParameters = queryParameters;
+    this.headers = headers;
+    body = data;
+    return ApiSuccess(fromJson(_sample));
+  }
+
+  @override
+  Future<ApiResult<T>> put<T>({
+    required String endpoint,
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Map<String, dynamic>? headers,
+    required T Function(Map<String, dynamic>) fromJson,
+  }) async {
+    method = 'PUT';
+    this.endpoint = endpoint;
+    this.queryParameters = queryParameters;
+    this.headers = headers;
+    body = data;
+    return ApiSuccess(fromJson(_sample));
+  }
+
+  @override
+  Future<ApiResult<T>> patch<T>({
+    required String endpoint,
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Map<String, dynamic>? headers,
+    required T Function(Map<String, dynamic>) fromJson,
+  }) async {
+    method = 'PATCH';
     this.endpoint = endpoint;
     this.queryParameters = queryParameters;
     this.headers = headers;
@@ -152,5 +189,51 @@ void main() {
     expect(body['customer_id'], 'c1');
     expect(body['idempotency_key'], isNotEmpty);
     expect(api.headers?['Idempotency-Key'], body['idempotency_key']);
+  });
+
+  test('contract routes cover every sales API unit', () async {
+    final api = _RecordingNetworkApi();
+    final client = SalesClient(api);
+
+    await client.catalog.listProducts();
+    expect(api.endpoint, '/api/v1/products');
+
+    await client.pricing.quote(
+      const PricingRequest(currency: 'USD', lines: []),
+    );
+    expect(api.endpoint, '/api/v1/pricing/quotes');
+    expect(api.method, 'POST');
+    expect(api.headers?['Idempotency-Key'], isNotEmpty);
+
+    await client.quotations.list();
+    expect(api.endpoint, '/api/v1/quotations');
+
+    await client.orders.list();
+    expect(api.endpoint, '/api/v1/orders');
+
+    await client.fulfillment.list();
+    expect(api.endpoint, '/api/v1/deliveries');
+
+    await client.invoicing.list();
+    expect(api.endpoint, '/api/v1/invoices');
+
+    await client.payments.list();
+    expect(api.endpoint, '/api/v1/payments');
+
+    await client.returns.list();
+    expect(api.endpoint, '/api/v1/returns');
+
+    await client.reports.salesSummary(
+      from: DateTime.utc(2026, 1, 1),
+      to: DateTime.utc(2026, 1, 31),
+    );
+    expect(api.endpoint, '/api/v1/reports/sales-summary');
+    expect(api.queryParameters, {'from': '2026-01-01', 'to': '2026-01-31'});
+
+    await client.observability.health();
+    expect(api.endpoint, '/healthz');
+
+    await client.customers.list();
+    expect(api.endpoint, '/api/v1/customers');
   });
 }

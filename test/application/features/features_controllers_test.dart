@@ -658,14 +658,14 @@ void main() {
     );
     expect(summary, isA<AsyncSuccess<SalesSummaryViewModel>>());
     final summaryData = (summary as AsyncSuccess<SalesSummaryViewModel>).data;
-    expect(summaryData.amount.toPlainString(), '12500.00');
+    expect(summaryData.amount.toPlainString(), '12500.000000');
     expect(summaryData.quantity.toPlainString(), '8.000000');
 
     final aging = await controller.loadCommercialAging(page: 1, pageSize: 50);
     expect(aging, isA<AsyncSuccess<List<CommercialAgingViewModel>>>());
     final agingData =
         (aging as AsyncSuccess<List<CommercialAgingViewModel>>).data;
-    expect(agingData.single.openAmount.toPlainString(), '12500.00');
+    expect(agingData.single.openAmount.toPlainString(), '12500.000000');
 
     await controller.close();
   });

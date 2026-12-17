@@ -59,9 +59,6 @@ class RetryInterceptor extends Interceptor {
     final isUnsafeWrite = _isUnsafeWrite(requestOptions.method);
 
     if (isUnsafeWrite) {
-      if (err.type == DioExceptionType.connectionError) {
-        return _hasIdempotencyKey(requestOptions);
-      }
       return false;
     }
 
@@ -88,18 +85,7 @@ class RetryInterceptor extends Interceptor {
       const {'GET', 'HEAD', 'OPTIONS'}.contains(method.toUpperCase());
 
   bool _isUnsafeWrite(String method) =>
-      const {'POST', 'PUT', 'PATCH', 'DELETE'}
-          .contains(method.toUpperCase());
-
-  bool _hasIdempotencyKey(RequestOptions options) {
-    for (final entry in options.headers.entries) {
-      if (entry.key.toLowerCase() == 'idempotency-key') {
-        return entry.value is String &&
-            (entry.value as String).trim().isNotEmpty;
-      }
-    }
-    return false;
-  }
+      const {'POST', 'PUT', 'PATCH', 'DELETE'}.contains(method.toUpperCase());
 
   bool _isUncertainWriteFailure(DioException err) {
     if (err.type == DioExceptionType.connectionError ||

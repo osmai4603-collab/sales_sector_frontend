@@ -26,14 +26,14 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     await tester.pumpWidget(const SalesApp());
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
 
     sl<SessionController>().emit(SessionEvent.expired);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
     expect(find.text('انتهت الجلسة'), findsOneWidget);
 
     sl<SessionController>().emit(SessionEvent.restored);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
     expect(find.text('انتهت الجلسة'), findsNothing);
     await tester.binding.setSurfaceSize(null);
   });
@@ -66,9 +66,9 @@ void main() {
       ),
     );
 
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
     await tester.tap(find.text('Re-authenticate'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
 
     expect(find.text('Session expired'), findsOneWidget);
     expect(controller.isExpired, isTrue);
@@ -90,7 +90,7 @@ void main() {
         routerConfig: appRouter.router,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
 
     expect(find.text('Authentication required'), findsOneWidget);
     expect(
@@ -125,9 +125,9 @@ void main() {
         routerConfig: appRouter.router,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
     appRouter.router.go('/payments');
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
 
     expect(
       appRouter.router.routeInformationProvider.value.uri.path,

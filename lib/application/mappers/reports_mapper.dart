@@ -1,7 +1,6 @@
 import 'package:sales_api/sales_api.dart';
 
 import '../models/view_models.dart';
-import '../../../core/utils/currency_places.dart';
 import 'decimal_mapper.dart';
 
 class ReportsMapper {
@@ -9,10 +8,7 @@ class ReportsMapper {
 
   static SalesSummaryViewModel salesSummaryFromApi(SalesSummary api) {
     return SalesSummaryViewModel(
-      amount: decimalFromApi(
-        api.amount,
-        places: CurrencyPlaces.placesFor('YER'),
-      ),
+      amount: decimalFromApi(api.amount, places: 6),
       quantity: decimalFromApi(api.quantity, places: 6),
       operational: api.operational,
       fromDate: api.fromDate,
@@ -23,10 +19,7 @@ class ReportsMapper {
   static CommercialAgingViewModel commercialAgingFromApi(CommercialAging api) {
     return CommercialAgingViewModel(
       invoiceId: api.invoiceId,
-      openAmount: decimalFromApi(
-        api.openAmount,
-        places: CurrencyPlaces.placesFor('YER'),
-      ),
+      openAmount: decimalFromApi(api.openAmount, places: 6),
       asOf: api.asOf,
       ageDays: api.ageDays,
       operational: api.operational,

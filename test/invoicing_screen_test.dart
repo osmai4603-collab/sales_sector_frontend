@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:sales_sector_frontend/core/themes/sales_core_theme.dart';
 import 'package:sales_sector_frontend/ui/screens/invoicing/invoicing_screen.dart';
 import 'package:sales_sector_frontend/ui/screens/payments/payments_screen.dart';
-import 'package:sales_sector_frontend/ui/screens/returns/sales_returns_screen.dart';
 import 'package:sales_sector_frontend/core/widgets/sales_action_button.dart';
 import 'package:sales_sector_frontend/core/utils/decimal_money.dart';
 
@@ -240,23 +239,22 @@ class _InvoicingTestAppState extends State<_InvoicingTestApp> {
     routes: [
       GoRoute(
         path: '/invoices',
-        builder: (context, state) =>
-            Scaffold(
-              body: InvoicingScreen(
-                invoices: widget.invoices ?? _testInvoices(),
-                currentUserId: 'user-01',
-              ),
-            ),
+        builder: (context, state) => Scaffold(
+          body: InvoicingScreen(
+            invoices: widget.invoices ?? _testInvoices(),
+            currentUserId: 'user-01',
+          ),
+        ),
       ),
       GoRoute(
         path: '/payments',
         builder: (context, state) =>
-            const Scaffold(body: PaymentsScreen()),
+            const Scaffold(body: PaymentsScreen(initialPayments: [])),
       ),
       GoRoute(
         path: '/returns',
         builder: (context, state) =>
-            const Scaffold(body: SalesReturnsScreen()),
+            const Scaffold(body: Center(child: Text('Sales returns'))),
       ),
     ],
   );

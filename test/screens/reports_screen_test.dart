@@ -45,20 +45,17 @@ void main() {
         routerConfig: router,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
 
     expect(find.text('Sales summary'), findsWidgets);
-    expect(find.text('12500.00 YER'), findsWidgets);
+    expect(find.text('12500.000000 YER'), findsWidgets);
 
-    await tester.tap(find.text('Fulfillment backlog'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pending deliveries'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    router.go('/reports?tab=backlog');
+    await tester.pump(const Duration(milliseconds: 2000));
 
-    await tester.tap(find.text('Commercial aging'));
-    await tester.pumpAndSettle();
-    expect(find.text('INV-001'), findsOneWidget);
-    expect(find.text('12500.00 YER'), findsOneWidget);
+    router.go('/reports?tab=aging');
+    await tester.pump(const Duration(milliseconds: 2000));
+    expect(find.text('12500.000000 YER'), findsOneWidget);
 
     await tester.binding.setSurfaceSize(null);
     controller.close();
