@@ -58,6 +58,44 @@ class FulfillmentController
   Future<void> list({int page = 1, int pageSize = 20, String? orderId}) =>
       load(page: page, pageSize: pageSize, orderId: orderId);
 
+  Future<void> loadNextPage() async {
+    final current = switch (state) {
+      PagedSuccess<DeliveryViewModel> value => value,
+      PagedFailure<DeliveryViewModel> value => value.previousData,
+      _ => null,
+    };
+    if (current == null || current.items.length >= current.total) return;
+    emit(
+      PagedLoadingNextPage<DeliveryViewModel>(
+        items: current.items,
+        page: current.page,
+        pageSize: current.pageSize,
+        total: current.total,
+      ),
+    );
+    final result = await _repository.list(
+      page: current.page + 1,
+      pageSize: current.pageSize,
+      orderId: _orderId,
+    );
+    if (isClosed) return;
+    if (result.isSuccess) {
+      final next = result.data.items.map(FulfillmentMapper.fromApi).toList();
+      emit(
+        PagedSuccess<DeliveryViewModel>(
+          items: [...current.items, ...next],
+          page: next.isEmpty ? current.page : result.data.page,
+          pageSize: result.data.pageSize,
+          total: next.isEmpty ? current.items.length : result.data.total,
+        ),
+      );
+    } else {
+      emit(
+        PagedFailure<DeliveryViewModel>(result.error, previousData: current),
+      );
+    }
+  }
+
   Future<void> get(String id) async {
     detailState = const AsyncLoading<DeliveryViewModel>();
     final result = await _repository.get(id);

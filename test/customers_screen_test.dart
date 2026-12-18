@@ -228,6 +228,25 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
+  testWidgets('hides create and status changes when permissions are absent', (
+    tester,
+  ) async {
+    final controller = CustomersController(
+      repository: _FakeCustomersRepository(),
+    );
+    final router = _router(
+      controller,
+      canCreate: false,
+      canChangeStatus: false,
+    );
+    await tester.pumpWidget(_app(router));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create customer'), findsNothing);
+    expect(find.byTooltip('Change status'), findsNothing);
+    await tester.binding.setSurfaceSize(null);
+  });
+
   testWidgets('guards closing a dirty create-customer drawer', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 900));
     final controller = CustomersController(
@@ -257,13 +276,23 @@ void main() {
   });
 }
 
-GoRouter _router(CustomersController controller) => GoRouter(
+GoRouter _router(
+  CustomersController controller, {
+  bool canCreate = true,
+  bool canChangeStatus = true,
+}) => GoRouter(
   initialLocation: '/customers',
   routes: [
     GoRoute(
       path: '/customers',
       builder: (context, state) =>
-          Scaffold(body: CustomersScreen(controller: controller)),
+          Scaffold(
+            body: CustomersScreen(
+              controller: controller,
+              canCreate: canCreate,
+              canChangeStatus: canChangeStatus,
+            ),
+          ),
     ),
     GoRoute(
       path: '/customers/:id',
@@ -271,6 +300,8 @@ GoRouter _router(CustomersController controller) => GoRouter(
         body: CustomersScreen(
           initialCustomerId: state.pathParameters['id'],
           controller: controller,
+          canCreate: canCreate,
+          canChangeStatus: canChangeStatus,
         ),
       ),
     ),

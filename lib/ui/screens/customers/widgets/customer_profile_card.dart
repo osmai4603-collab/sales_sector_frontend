@@ -11,11 +11,13 @@ class CustomerProfileCard extends StatelessWidget {
     required this.customer,
     required this.isArabic,
     required this.onStatusSelected,
+    this.canChangeStatus = true,
   });
 
   final Customer customer;
   final bool isArabic;
   final ValueChanged<CustomerStatus> onStatusSelected;
+  final bool canChangeStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -52,35 +54,36 @@ class CustomerProfileCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                PopupMenuButton<CustomerStatus>(
-                  tooltip: isArabic ? 'تغيير الحالة' : 'Change status',
-                  onSelected: onStatusSelected,
-                  itemBuilder: (context) => [
-                    for (final status in CustomerStatus.values)
-                      PopupMenuItem(
-                        value: status,
-                        child: Text(_statusLabel(status)),
+                if (canChangeStatus)
+                  PopupMenuButton<CustomerStatus>(
+                    tooltip: isArabic ? 'تغيير الحالة' : 'Change status',
+                    onSelected: onStatusSelected,
+                    itemBuilder: (context) => [
+                      for (final status in CustomerStatus.values)
+                        PopupMenuItem(
+                          value: status,
+                          child: Text(_statusLabel(status)),
+                        ),
+                    ],
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacing.smallMedium,
+                        vertical: tokens.spacing.small,
                       ),
-                  ],
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.spacing.smallMedium,
-                      vertical: tokens.spacing.small,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: tokens.colors.borderControl),
-                      borderRadius: tokens.radii.controlRadius,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.manage_accounts_outlined, size: 18),
-                        SizedBox(width: tokens.spacing.small),
-                        Text(isArabic ? 'تغيير الحالة' : 'Change status'),
-                      ],
+                      decoration: BoxDecoration(
+                        border: Border.all(color: tokens.colors.borderControl),
+                        borderRadius: tokens.radii.controlRadius,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.manage_accounts_outlined, size: 18),
+                          SizedBox(width: tokens.spacing.small),
+                          Text(isArabic ? 'تغيير الحالة' : 'Change status'),
+                        ],
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
             SizedBox(height: tokens.spacing.medium),

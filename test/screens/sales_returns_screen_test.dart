@@ -48,7 +48,71 @@ void main() {
     expect(find.textContaining('CN-TEST-1'), findsOneWidget);
   });
 
-  testWidgets('reject remains disabled with GAP-008', (tester) async {
+  testWidgets(
+    'rejects eligible return and treats rejected status as terminal',
+    (tester) async {
+      final repository = _FakeReturnsRepository();
+      final controller = ReturnsController(repository: repository);
+      await tester.pumpWidget(_ReturnsTestApp(controller: controller));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const ValueKey('returns-reject')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('returns-reject')));
+      await tester.pumpAndSettle();
+      expect(find.text('Reject return'), findsWidgets);
+      expect(
+        find.textContaining('does not accept a separate reason'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Confirm reject'));
+      await tester.pumpAndSettle();
+
+      expect(repository.rejectContext?.idempotencyKey, isNotEmpty);
+      expect(find.text('Rejected'), findsWidgets);
+      expect(find.byKey(const ValueKey('returns-reject')), findsNothing);
+      expect(find.byKey(const ValueKey('returns-approve')), findsNothing);
+      expect(find.byKey(const ValueKey('returns-inspect')), findsNothing);
+      expect(find.byKey(const ValueKey('returns-complete')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('returns-gap-008-notice')),
+        findsNothing,
+      );
+      await controller.close();
+    },
+  );
+
+  testWidgets('reject displays understandable 403, 409 and 422 errors', (
+    tester,
+  ) async {
+    final errors = <(ApiError, String)>[
+      (const PermissionError('forbidden'), 'not authorized'),
+      (const ConflictError('conflict'), 'record changed'),
+      (const DomainRuleError('invalid'), 'validation rules'),
+    ];
+    for (final (error, expectedMessage) in errors) {
+      final repository = _FakeReturnsRepository(rejectError: error);
+      final controller = ReturnsController(repository: repository);
+      await tester.pumpWidget(_ReturnsTestApp(controller: controller));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const ValueKey('returns-reject')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('returns-reject')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm reject'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(expectedMessage), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await controller.close();
+    }
+  });
+
+  testWidgets('rejected preview shows terminal status without later actions', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _ReturnsTestApp(
         returnRecord: const SalesReturnRecord(
@@ -57,17 +121,45 @@ void main() {
           invoiceNumber: 'INV-TEST-1',
           reason: 'Inspection pending',
           requestedDate: '2026-12-11',
+          stage: SalesReturnStage.rejected,
+        ),
+      ),
+    );
+
+    expect(find.text('Rejected'), findsWidgets);
+    expect(find.byKey(const ValueKey('returns-approve')), findsNothing);
+    expect(find.byKey(const ValueKey('returns-inspect')), findsNothing);
+    expect(find.byKey(const ValueKey('returns-complete')), findsNothing);
+    expect(find.byKey(const ValueKey('returns-reject')), findsNothing);
+  });
+
+  testWidgets('requires sales.approve to approve or reject a return', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _ReturnsTestApp(
+        canApproveReturns: false,
+        returnRecord: const SalesReturnRecord(
+          returnNumber: 'RET-TEST-1',
+          customerName: 'Test customer',
+          invoiceNumber: 'INV-TEST-1',
+          reason: 'Damaged packaging',
+          requestedDate: '2026-12-11',
           stage: SalesReturnStage.requested,
         ),
       ),
     );
 
-    expect(find.textContaining('GAP-008'), findsOneWidget);
+    expect(find.byKey(const ValueKey('returns-reject')), findsNothing);
   });
 }
 
 class _FakeReturnsRepository implements ReturnsRepository {
-  final SalesReturn _return = const SalesReturn(
+  _FakeReturnsRepository({this.rejectError});
+
+  final ApiError? rejectError;
+  RequestContext? rejectContext;
+  SalesReturn _return = const SalesReturn(
     id: 'return-1',
     originalInvoiceId: 'INV-TEST-1',
     returnNumber: 'RET-TEST-1',
@@ -125,7 +217,21 @@ class _FakeReturnsRepository implements ReturnsRepository {
   Future<ApiResult<SalesReturn>> reject(
     String id, {
     RequestContext? context,
-  }) async => ApiSuccess(_return);
+  }) async {
+    rejectContext = context;
+    if (rejectError != null) {
+      return ApiResult<SalesReturn>.failure(rejectError!);
+    }
+    _return = SalesReturn(
+      id: _return.id,
+      originalInvoiceId: _return.originalInvoiceId,
+      returnNumber: _return.returnNumber,
+      status: ReturnStatus.rejected,
+      reason: _return.reason,
+      lines: _return.lines,
+    );
+    return ApiSuccess(_return);
+  }
 }
 
 class _EmptyReturnsRepository implements ReturnsRepository {
@@ -144,10 +250,15 @@ class _EmptyReturnsRepository implements ReturnsRepository {
 }
 
 class _ReturnsTestApp extends StatelessWidget {
-  const _ReturnsTestApp({this.controller, this.returnRecord});
+  const _ReturnsTestApp({
+    this.controller,
+    this.returnRecord,
+    this.canApproveReturns = true,
+  });
 
   final ReturnsController? controller;
   final SalesReturnRecord? returnRecord;
+  final bool canApproveReturns;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -157,6 +268,7 @@ class _ReturnsTestApp extends StatelessWidget {
       body: SalesReturnsScreen(
         returnsController: controller,
         returnRecord: returnRecord,
+        canApproveReturns: canApproveReturns,
       ),
     ),
   );

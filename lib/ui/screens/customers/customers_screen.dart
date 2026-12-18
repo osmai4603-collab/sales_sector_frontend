@@ -86,12 +86,14 @@ class CustomersScreen extends StatefulWidget {
     super.key,
     this.initialCustomerId,
     this.canCreate = true,
+    this.canChangeStatus = true,
     this.controller,
   });
 
   /// UUID from `/customers/:id`. Matching is exact and case-insensitive.
   final String? initialCustomerId;
   final bool canCreate;
+  final bool canChangeStatus;
   final CustomersController? controller;
 
   @override
@@ -519,6 +521,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 CustomerProfileCard(
                                   customer: selected,
                                   isArabic: isArabic,
+                                  canChangeStatus: widget.canChangeStatus,
                                   onStatusSelected: (status) =>
                                       _changeStatus(selected, status),
                                 )
@@ -621,6 +624,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                         child: CustomerProfileCard(
                                           customer: selected,
                                           isArabic: isArabic,
+                                          canChangeStatus:
+                                              widget.canChangeStatus,
                                           onStatusSelected: (status) =>
                                               _changeStatus(selected, status),
                                         ),

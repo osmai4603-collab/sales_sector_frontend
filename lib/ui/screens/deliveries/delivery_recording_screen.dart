@@ -15,6 +15,7 @@ import '../../../core/utils/decimal_money.dart';
 import '../../../core/widgets/sales_confirm_dialog.dart';
 import '../../../core/widgets/sales_notice_banner.dart';
 import '../../../core/widgets/sales_status_badge.dart';
+import '../../routes/app_routes.dart';
 
 String _formatQuantity(DecimalMoney quantity) {
   var value = quantity.toPlainString();
@@ -148,6 +149,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
   late final bool _ownsOrdersController;
   late final bool _ownsFulfillmentController;
   String? _recordedDeliveryNumber;
+  String? _recordedDeliveryId;
   String? _actionError;
   bool _commandInProgress = false;
 
@@ -212,6 +214,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
     _initializeOrder();
     _orderIdController.text = widget.initialOrderId ?? _order?.id ?? '';
     _recordedDeliveryNumber = null;
+    _recordedDeliveryId = null;
     setState(() {});
   }
 
@@ -260,6 +263,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
     setState(() {
       _order = order.copyWith(lines: updatedLines);
       _recordedDeliveryNumber = null;
+      _recordedDeliveryId = null;
       _actionError = null;
     });
   }
@@ -344,6 +348,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
         }
         _recordedDeliveryNumber =
             delivery.deliveryNumber ?? delivery.id ?? 'recorded';
+        _recordedDeliveryId = delivery.id;
       });
     } else if (result is CommandFailure<DeliveryViewModel>) {
       setState(() => _actionError = _formatError(result.error));
@@ -557,6 +562,25 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                           ? 'تم تسجيل التسليم $_recordedDeliveryNumber بنجاح.'
                           : 'Delivery $_recordedDeliveryNumber was recorded successfully.',
                       tone: SalesStatusTone.success,
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('delivery-view-details'),
+                        onPressed: () {
+                          final order = Uri.encodeQueryComponent(
+                            _order?.id ?? '',
+                          );
+                          final path = _recordedDeliveryId == null
+                              ? AppRoutes.deliveries
+                              : '${AppRoutes.deliveries}/${Uri.encodeComponent(_recordedDeliveryId!)}';
+                          context.go('$path?order_id=$order');
+                        },
+                        icon: const Icon(Icons.open_in_new),
+                        label: Text(
+                          isArabic ? 'عرض سجل التسليم' : 'View delivery record',
+                        ),
+                      ),
                     ),
                     SizedBox(height: tokens.spacing.medium),
                   ],

@@ -32,6 +32,20 @@ void main() {
       ),
       isFalse,
     );
+    expect(
+      NavigationItems.isVisible(
+        const ['sales.read'],
+        const {'Sales Accountant'},
+      ),
+      isTrue,
+    );
+    expect(
+      NavigationItems.isVisible(
+        const ['sales.payment.record'],
+        const {'Cashier'},
+      ),
+      isTrue,
+    );
   });
 
   setUpAll(() async {
@@ -44,6 +58,7 @@ void main() {
         userId: 'test-user',
         roles: {
           'sales.read',
+          'sales.payment.record',
           'sales.modify',
           'sales.create',
           'sales.approve',
@@ -51,6 +66,7 @@ void main() {
         },
         permissions: {
           'sales.read',
+          'sales.payment.record',
           'sales.modify',
           'sales.create',
           'sales.approve',
@@ -81,6 +97,7 @@ void main() {
       ('حاسبة التسعير', '/pricing-simulator'),
       ('عروض الأسعار', '/quotations'),
       ('أوامر البيع والاعتمادات', '/orders'),
+      ('سجل التسليمات', '/deliveries'),
       ('تسجيل التسليم', '/deliveries/new'),
       ('الفواتير وإشعارات التسوية', '/invoices'),
       ('المدفوعات والاسترداد', '/payments'),
@@ -247,6 +264,7 @@ void main() {
         userId: 'test-user',
         roles: {
           'sales.read',
+          'sales.payment.record',
           'sales.modify',
           'sales.create',
           'sales.approve',
@@ -254,6 +272,7 @@ void main() {
         },
         permissions: {
           'sales.read',
+          'sales.payment.record',
           'sales.modify',
           'sales.create',
           'sales.approve',

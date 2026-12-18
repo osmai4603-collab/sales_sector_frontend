@@ -104,7 +104,12 @@ abstract final class NavigationItems {
       labelAr: 'تنفيذ المبيعات',
       labelEn: 'Sales Execution',
       icon: Icons.point_of_sale_outlined,
-      permissions: ['sales.create', 'sales.modify', 'sales.approve'],
+      permissions: [
+        'sales.read',
+        'sales.create',
+        'sales.modify',
+        'sales.approve',
+      ],
       destinations: [
         NavigationDestination(
           id: 'UX-IA-008',
@@ -123,6 +128,14 @@ abstract final class NavigationItems {
           permissions: ['sales.create', 'sales.approve', 'sales.modify'],
         ),
         NavigationDestination(
+          id: 'UX-IA-010-HISTORY',
+          labelAr: 'سجل التسليمات',
+          labelEn: 'Delivery History',
+          route: AppRoutes.deliveries,
+          icon: Icons.local_shipping_outlined,
+          permissions: ['sales.read'],
+        ),
+        NavigationDestination(
           id: 'UX-IA-010',
           labelAr: 'تسجيل التسليم',
           labelEn: 'Delivery Recording',
@@ -137,7 +150,13 @@ abstract final class NavigationItems {
       labelAr: 'الفوترة والتحصيل والمرتجعات',
       labelEn: 'Billing, Collections & Returns',
       icon: Icons.account_balance_wallet_outlined,
-      permissions: ['sales.create', 'sales.modify', 'sales.approve'],
+      permissions: [
+        'sales.read',
+        'sales.create',
+        'sales.modify',
+        'sales.approve',
+        'sales.payment.record',
+      ],
       destinations: [
         NavigationDestination(
           id: 'UX-IA-012',
@@ -153,7 +172,7 @@ abstract final class NavigationItems {
           labelEn: 'Payments & Refunds',
           route: AppRoutes.payments,
           icon: Icons.payments_outlined,
-          permissions: ['sales.modify'],
+          permissions: ['sales.read', 'sales.payment.record', 'sales.modify'],
         ),
         NavigationDestination(
           id: 'UX-IA-014',

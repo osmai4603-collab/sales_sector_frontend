@@ -41,10 +41,16 @@ class SalesReturnsScreen extends StatefulWidget {
     super.key,
     this.returnRecord,
     this.returnsController,
+    this.canCreateReturns = true,
+    this.canApproveReturns = true,
+    this.canModifyReturns = true,
   });
 
   final SalesReturnRecord? returnRecord;
   final ReturnsController? returnsController;
+  final bool canCreateReturns;
+  final bool canApproveReturns;
+  final bool canModifyReturns;
 
   @override
   State<SalesReturnsScreen> createState() => _SalesReturnsScreenState();
@@ -95,11 +101,35 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
     ].join(' ');
   }
 
+  String _formatActionError(ApiError error) {
+    final message = switch (error.statusCode) {
+      403 => _isArabic
+          ? 'ليست لديك صلاحية تنفيذ هذا الإجراء. يلزم توفر صلاحية اعتماد المبيعات.'
+          : 'You are not authorized to perform this action. The sales approval permission is required.',
+      409 => _isArabic
+          ? 'تغيرت حالة السجل قبل تنفيذ العملية. تم تحديث التفاصيل؛ راجع الحالة الحالية.'
+          : 'The record changed before the action completed. Details were refreshed; review the current status.',
+      422 => _isArabic
+          ? 'تعذر تنفيذ الإجراء بسبب قواعد التحقق. راجع الحالة والبيانات ثم حاول مجددًا.'
+          : 'The action could not be completed because validation rules were not met. Review the record details before retrying.',
+      _ => error.message,
+    };
+    final formatted = _formatApiError(error);
+    if (message == error.message) return formatted;
+    return [
+      message,
+      if (error.message.isNotEmpty) error.message,
+      if (error.correlationId != null && error.correlationId!.isNotEmpty)
+        '${_isArabic ? 'معرّف الارتباط' : 'Correlation ID'}: ${error.correlationId}',
+    ].join(' ');
+  }
+
   SalesReturnRecord _fromViewModel(SalesReturnViewModel vm) {
     final stage = switch (vm.status.toLowerCase()) {
       'approved' => SalesReturnStage.approved,
       'inspected' => SalesReturnStage.inspected,
       'completed' => SalesReturnStage.completed,
+      'rejected' => SalesReturnStage.rejected,
       _ => SalesReturnStage.requested,
     };
     return SalesReturnRecord(
@@ -142,11 +172,39 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
         _selectedId = result.result.id;
       });
     } else if (result is CommandFailure<SalesReturnViewModel>) {
+      if (result.error.statusCode == 409 && _selectedId != null) {
+        await _controller.get(_selectedId!);
+      }
+      if (!mounted) return;
       setState(() {
         _actionSucceeded = false;
-        _actionFeedback = _formatApiError(result.error);
+        _actionFeedback = _formatActionError(result.error);
       });
     }
+  }
+
+  Future<void> _reject(SalesReturnRecord record) async {
+    final confirmed = await SalesConfirmDialog.show(
+      context,
+      title: _isArabic ? 'رفض المرتجع' : 'Reject return',
+      message: _isArabic
+          ? 'هذا الإجراء نهائي. لا يقبل عقد واجهة الرفض سببًا منفصلًا. هل تريد المتابعة؟'
+          : 'This action is final. The reject API contract does not accept a separate reason. Continue?',
+      confirmLabel: _isArabic ? 'رفض نهائي' : 'Confirm reject',
+      cancelLabel: _isArabic ? 'إلغاء' : 'Cancel',
+      tone: SalesStatusTone.danger,
+      details: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Text(record.returnNumber),
+      ),
+    );
+    if (!confirmed || !mounted || _selectedId == null) return;
+    await _runCommand(
+      () => _controller.reject(
+        _selectedId!,
+        context: RequestContext(idempotencyKey: generateIdempotencyKey()),
+      ),
+    );
   }
 
   Future<void> _approve(SalesReturnRecord record) async {
@@ -290,12 +348,13 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
                         _isArabic ? 'مرتجعات المبيعات' : 'Sales returns',
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
-                      SalesActionButton(
-                        key: const ValueKey('returns-new-button'),
-                        label: _isArabic ? 'مرتجع جديد' : 'New return',
-                        icon: Icons.add,
-                        onPressed: _commandInProgress ? null : _createReturn,
-                      ),
+                      if (widget.canCreateReturns)
+                        SalesActionButton(
+                          key: const ValueKey('returns-new-button'),
+                          label: _isArabic ? 'مرتجع جديد' : 'New return',
+                          icon: Icons.add,
+                          onPressed: _commandInProgress ? null : _createReturn,
+                        ),
                     ],
                   ),
                   SizedBox(height: tokens.spacing.medium),
@@ -390,12 +449,19 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
 
   Widget _buildRecord(BuildContext context, SalesReturnRecord record) {
     final tokens = SalesThemeTokens.of(context);
-    final gapMessage = _isArabic
-        ? 'الإجراء غير متاح حاليًا: يتطلب RejectReturn صلاحية sales.approve بينما تعديل طلب المرتجع يتطلب sales.modify.'
-        : 'RejectReturn requires sales.approve, while modifying a return request requires sales.modify.';
-    final canApprove = record.stage == SalesReturnStage.requested;
-    final canInspect = record.stage == SalesReturnStage.approved;
-    final canComplete = record.stage == SalesReturnStage.inspected;
+    final canApprove =
+        widget.canApproveReturns &&
+        record.stage == SalesReturnStage.requested;
+    final canInspect =
+        widget.canModifyReturns &&
+        record.stage == SalesReturnStage.approved;
+    final canComplete =
+        widget.canModifyReturns &&
+        record.stage == SalesReturnStage.inspected;
+    final canReject =
+        widget.canApproveReturns &&
+        (record.stage == SalesReturnStage.requested ||
+            record.stage == SalesReturnStage.approved);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -422,47 +488,48 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
             tone: SalesStatusTone.success,
           ),
         ],
-        SizedBox(height: tokens.spacing.medium),
-        SalesNoticeBanner(
-          key: const ValueKey('returns-gap-008-notice'),
-          title: _isArabic
-              ? 'الرفض معطل — GAP-008'
-              : 'Rejection disabled — GAP-008',
-          message: gapMessage,
-          tone: SalesStatusTone.warning,
-        ),
-        SizedBox(height: tokens.spacing.medium),
-        Wrap(
-          spacing: tokens.spacing.small,
-          runSpacing: tokens.spacing.small,
-          children: [
-            SalesActionButton(
-              key: const ValueKey('returns-approve'),
-              label: _isArabic ? 'اعتماد' : 'Approve',
-              loading: _commandInProgress,
-              onPressed: canApprove && !_commandInProgress
-                  ? () => _approve(record)
-                  : null,
-            ),
-            SalesActionButton(
-              key: const ValueKey('returns-inspect'),
-              label: _isArabic ? 'تسجيل الفحص' : 'Record inspection',
-              loading: _commandInProgress,
-              onPressed: canInspect && !_commandInProgress
-                  ? () => _inspect(record)
-                  : null,
-            ),
-            SalesActionButton(
-              key: const ValueKey('returns-complete'),
-              label: _isArabic ? 'إكمال المرتجع' : 'Complete return',
-              tone: SalesButtonTone.destructive,
-              loading: _commandInProgress,
-              onPressed: canComplete && !_commandInProgress
-                  ? () => _complete(record)
-                  : null,
-            ),
-          ],
-        ),
+        if (record.stage != SalesReturnStage.rejected) ...[
+          SizedBox(height: tokens.spacing.medium),
+          Wrap(
+            spacing: tokens.spacing.small,
+            runSpacing: tokens.spacing.small,
+            children: [
+              SalesActionButton(
+                key: const ValueKey('returns-approve'),
+                label: _isArabic ? 'اعتماد' : 'Approve',
+                loading: _commandInProgress,
+                onPressed: canApprove && !_commandInProgress
+                    ? () => _approve(record)
+                    : null,
+              ),
+              SalesActionButton(
+                key: const ValueKey('returns-inspect'),
+                label: _isArabic ? 'تسجيل الفحص' : 'Record inspection',
+                loading: _commandInProgress,
+                onPressed: canInspect && !_commandInProgress
+                    ? () => _inspect(record)
+                    : null,
+              ),
+              SalesActionButton(
+                key: const ValueKey('returns-complete'),
+                label: _isArabic ? 'إكمال المرتجع' : 'Complete return',
+                tone: SalesButtonTone.destructive,
+                loading: _commandInProgress,
+                onPressed: canComplete && !_commandInProgress
+                    ? () => _complete(record)
+                    : null,
+              ),
+              if (canReject)
+                SalesActionButton(
+                  key: const ValueKey('returns-reject'),
+                  label: _isArabic ? 'رفض المرتجع' : 'Reject return',
+                  tone: SalesButtonTone.destructive,
+                  loading: _commandInProgress,
+                  onPressed: !_commandInProgress ? () => _reject(record) : null,
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -708,7 +775,9 @@ class _ReturnSummaryCard extends StatelessWidget {
               ),
               SalesStatusBadge(
                 label: _stageLabel(record.stage, isArabic),
-                tone: SalesStatusTone.success,
+                tone: record.stage == SalesReturnStage.rejected
+                    ? SalesStatusTone.danger
+                    : SalesStatusTone.success,
               ),
             ],
           ),
@@ -754,6 +823,7 @@ class _ReturnSummaryCard extends StatelessWidget {
     SalesReturnStage.approved => isArabic ? 'معتمد' : 'Approved',
     SalesReturnStage.inspected => isArabic ? 'تم الفحص' : 'Inspected',
     SalesReturnStage.completed => isArabic ? 'مكتمل' : 'Completed',
+    SalesReturnStage.rejected => isArabic ? 'مرفوض' : 'Rejected',
   };
 }
 

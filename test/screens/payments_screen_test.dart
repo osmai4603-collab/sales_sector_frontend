@@ -11,7 +11,7 @@ import 'package:sales_sector_frontend/ui/screens/payments/payments_screen.dart';
 
 void main() {
   testWidgets(
-    'allocation validates amount and invoice before API submit',
+    'allocation selects eligible invoices and validates amount and payment balance',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1100, 1000));
       await tester.pumpWidget(_PaymentsTestApp());
@@ -19,10 +19,39 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('payments-tab-allocate')));
       await tester.pumpAndSettle();
 
-      final amountField = _monetaryInput('payment-allocation-amount');
-      final invoiceField = find.byKey(const ValueKey('payment-allocation-invoice'));
+      const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
+      expect(find.text('INV-TEST-1'), findsOneWidget);
+      expect(find.text('INV-TEST-2'), findsOneWidget);
+      expect(find.text('INV-TEST-KWD'), findsOneWidget);
+      expect(find.text('INV-TEST-DRAFT'), findsNothing);
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.byKey(
+                const ValueKey(
+                  'payment-allocation-select-123e4567-e89b-12d3-a456-426614174005',
+                ),
+              ),
+            )
+            .onChanged,
+        isNull,
+      );
+      expect(
+        find.byKey(const ValueKey('payment-allocation-server-balance-note')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('payment-allocation-select-$invoiceId')),
+      );
+      await tester.pumpAndSettle();
+      final amountField = _monetaryInput(
+        'payment-allocation-amount-$invoiceId',
+      );
 
       await tester.enterText(amountField, '0');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('payment-allocation-action')),
+      );
       await tester.tap(find.byKey(const ValueKey('payment-allocation-action')));
       await tester.pumpAndSettle();
       expect(find.text('Enter an amount greater than zero.'), findsOneWidget);
@@ -33,27 +62,22 @@ void main() {
       expect(find.text('Enter an amount greater than zero.'), findsOneWidget);
 
       await tester.enterText(amountField, '125.01');
-      await tester.enterText(
-        invoiceField,
-        '123e4567-e89b-12d3-a456-426614174002',
-      );
       await tester.tap(find.byKey(const ValueKey('payment-allocation-action')));
       await tester.pumpAndSettle();
       expect(
-        find.text('Allocation cannot exceed the available balance.'),
+        find.text(
+          'Total allocations cannot exceed the payment balance available.',
+        ),
         findsOneWidget,
       );
 
-      await tester.enterText(amountField, '25');
-      await tester.enterText(invoiceField, ' ');
+      await tester.enterText(amountField, '201');
       await tester.tap(find.byKey(const ValueKey('payment-allocation-action')));
       await tester.pumpAndSettle();
-      expect(find.text('Enter the invoice ID.'), findsOneWidget);
-
-      await tester.enterText(invoiceField, 'BAD ID');
-      await tester.tap(find.byKey(const ValueKey('payment-allocation-action')));
-      await tester.pumpAndSettle();
-      expect(find.text('Enter a valid invoice ID.'), findsOneWidget);
+      expect(
+        find.text('Allocation cannot exceed the invoice total.'),
+        findsOneWidget,
+      );
       expect(_testRepository(tester).allocateCallCount, 0);
 
       await tester.binding.setSurfaceSize(null);
@@ -70,12 +94,15 @@ void main() {
       await tester.pumpAndSettle();
 
       final repository = _testRepository(tester);
-      final amountField = _monetaryInput('payment-allocation-amount');
-      await tester.enterText(amountField, '25');
-      await tester.enterText(
-        find.byKey(const ValueKey('payment-allocation-invoice')),
-        '123e4567-e89b-12d3-a456-426614174002',
+      const invoiceId = '123e4567-e89b-12d3-a456-426614174002';
+      await tester.tap(
+        find.byKey(const ValueKey('payment-allocation-select-$invoiceId')),
       );
+      await tester.pumpAndSettle();
+      final amountField = _monetaryInput(
+        'payment-allocation-amount-$invoiceId',
+      );
+      await tester.enterText(amountField, '25');
 
       repository.allocateFailure = const ApiFailure(
         ResourceError('Allocation API unavailable'),
@@ -90,34 +117,88 @@ void main() {
       expect(repository.allocateCallCount, 1);
       expect(find.textContaining('Allocation API unavailable'), findsOneWidget);
       expect(repository.recordedAllocation, isNull);
-      expect(
-        repository.payments.first.allocations.length,
-        1,
-      );
+      expect(repository.payments.first.allocations.length, 1);
 
       await tester.binding.setSurfaceSize(null);
     },
   );
 
-  testWidgets('shows GAP-015 limitation and disables payment allocation', (
+  testWidgets('allocates across invoices sequentially with distinct keys', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1100, 1000));
     await tester.pumpWidget(_PaymentsTestApp());
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('payments-tab-allocate')));
+    await tester.pumpAndSettle();
 
-    expect(find.textContaining('GAP-015'), findsWidgets);
+    const invoiceIds = [
+      '123e4567-e89b-12d3-a456-426614174002',
+      '123e4567-e89b-12d3-a456-426614174004',
+    ];
+    for (final invoiceId in invoiceIds) {
+      await tester.tap(
+        find.byKey(ValueKey('payment-allocation-select-$invoiceId')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        _monetaryInput('payment-allocation-amount-$invoiceId'),
+        '20',
+      );
+    }
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('payment-allocation-action')),
+    );
+    await tester.tap(find.byKey(const ValueKey('payment-allocation-action')));
+    await tester.pumpAndSettle();
+
+    final repository = _testRepository(tester);
+    expect(repository.allocateCallCount, 2);
+    expect(repository.allocationContexts, hasLength(2));
+    expect(repository.allocationContexts.toSet(), hasLength(2));
+    expect(repository.payments.first.allocations, hasLength(3));
+    expect(find.text('Payment allocated successfully.'), findsOneWidget);
+
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets('gates recording, allocation and refunds by their permissions', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 1000));
+    await tester.pumpWidget(
+      _PaymentsTestApp(canRecordPayments: false, canRefundPayments: true),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining(
+        'Recording and allocation require sales.payment.record',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('payments-tab-allocate')));
     await tester.pumpAndSettle();
 
     expect(
-      find.byKey(const ValueKey('allocation-gap009-notice')),
+      find.byKey(const ValueKey('payment-allocation-panel')),
       findsOneWidget,
     );
     final allocateButton = tester.widget<SalesActionButton>(
       find.byKey(const ValueKey('payment-allocation-action')),
     );
-    expect(allocateButton.onPressed, isNotNull);
+    expect(allocateButton.onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('payments-tab-refund')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SalesActionButton>(
+            find.byKey(const ValueKey('refund-submit')),
+          )
+          .onPressed,
+      isNotNull,
+    );
 
     await tester.binding.setSurfaceSize(null);
   });
@@ -247,14 +328,16 @@ void main() {
   );
 
   testWidgets(
-    'Cashier limitation disables mutations and back navigates to invoices',
+    'missing payment permissions disable mutations and back navigates',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1100, 1000));
-      await tester.pumpWidget(_PaymentsTestApp(canModifySales: false));
+      await tester.pumpWidget(
+        _PaymentsTestApp(canRecordPayments: false, canRefundPayments: false),
+      );
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('You do not have sales.modify'),
+        find.textContaining('You do not have permission to record'),
         findsOneWidget,
       );
       expect(
@@ -349,6 +432,7 @@ class _FakePaymentsRepository implements PaymentsRepository {
   Payment? recordedPayment;
   Refund? recordedRefund;
   AllocatePaymentRequest? recordedAllocation;
+  final List<String> allocationContexts = [];
   ApiResult<Payment>? allocateFailure;
   Duration allocateDelay = Duration.zero;
   int allocateCallCount = 0;
@@ -425,6 +509,7 @@ class _FakePaymentsRepository implements PaymentsRepository {
     RequestContext? context,
   }) async {
     allocateCallCount++;
+    allocationContexts.add(context?.idempotencyKey ?? '');
     if (allocateDelay != Duration.zero) {
       await Future<void>.delayed(allocateDelay);
     }
@@ -481,9 +566,14 @@ Finder _monetaryInput(String key) => find.descendant(
 );
 
 class _PaymentsTestApp extends StatefulWidget {
-  const _PaymentsTestApp({this.canModifySales = true, this.dirtyFormGuard});
+  const _PaymentsTestApp({
+    this.canRecordPayments = true,
+    this.canRefundPayments = true,
+    this.dirtyFormGuard,
+  });
 
-  final bool canModifySales;
+  final bool canRecordPayments;
+  final bool canRefundPayments;
   final DirtyFormGuard? dirtyFormGuard;
 
   @override
@@ -493,6 +583,7 @@ class _PaymentsTestApp extends StatefulWidget {
 class _PaymentsTestAppState extends State<_PaymentsTestApp> {
   late final PaymentsController _paymentsController;
   late final CustomersController _customersController;
+  late final InvoicingController _invoicingController;
   late final _FakePaymentsRepository _repository;
   late final GoRouter _router;
 
@@ -504,6 +595,9 @@ class _PaymentsTestAppState extends State<_PaymentsTestApp> {
     _customersController = CustomersController(
       repository: _FakeCustomersRepository(),
     );
+    _invoicingController = InvoicingController(
+      repository: _FakeInvoicingRepository(),
+    );
     _router = GoRouter(
       initialLocation: '/payments',
       routes: [
@@ -513,10 +607,12 @@ class _PaymentsTestAppState extends State<_PaymentsTestApp> {
               widget.dirtyFormGuard?.confirmExit(context) ?? Future.value(true),
           builder: (context, state) => Scaffold(
             body: PaymentsScreen(
-              canModifySales: widget.canModifySales,
+              canRecordPayments: widget.canRecordPayments,
+              canRefundPayments: widget.canRefundPayments,
               dirtyFormGuard: widget.dirtyFormGuard,
               paymentsController: _paymentsController,
               customersController: _customersController,
+              invoicingController: _invoicingController,
             ),
           ),
         ),
@@ -534,6 +630,7 @@ class _PaymentsTestAppState extends State<_PaymentsTestApp> {
     _router.dispose();
     _paymentsController.close();
     _customersController.close();
+    _invoicingController.close();
     super.dispose();
   }
 
@@ -549,6 +646,77 @@ class _PaymentsTestAppState extends State<_PaymentsTestApp> {
 _FakePaymentsRepository _testRepository(WidgetTester tester) =>
     (tester.state(find.byType(_PaymentsTestApp)) as _PaymentsTestAppState)
         ._repository;
+
+class _FakeInvoicingRepository implements InvoicingRepository {
+  @override
+  Future<ApiResult<PageResult<SalesInvoice>>> list({
+    int page = 1,
+    int pageSize = 20,
+    String? status,
+    RequestContext? context,
+  }) async {
+    final invoices =
+        [
+          const SalesInvoice(
+            id: '123e4567-e89b-12d3-a456-426614174002',
+            customerId: '123e4567-e89b-12d3-a456-426614174000',
+            orderId: 'order-1',
+            invoiceNumber: 'INV-TEST-1',
+            currency: 'YER',
+            commercialStatus: CommercialStatus.commercialPosted,
+            accountingStatus: AccountingStatus.posted,
+            total: '200',
+            lines: [],
+          ),
+          const SalesInvoice(
+            id: '123e4567-e89b-12d3-a456-426614174004',
+            customerId: '123e4567-e89b-12d3-a456-426614174000',
+            orderId: 'order-2',
+            invoiceNumber: 'INV-TEST-2',
+            currency: 'YER',
+            commercialStatus: CommercialStatus.commercialPosted,
+            accountingStatus: AccountingStatus.partiallyPosted,
+            total: '75',
+            lines: [],
+          ),
+          const SalesInvoice(
+            id: '123e4567-e89b-12d3-a456-426614174005',
+            customerId: '123e4567-e89b-12d3-a456-426614174000',
+            orderId: 'order-3',
+            invoiceNumber: 'INV-TEST-KWD',
+            currency: 'KWD',
+            commercialStatus: CommercialStatus.commercialPosted,
+            accountingStatus: AccountingStatus.posted,
+            total: '300',
+            lines: [],
+          ),
+          const SalesInvoice(
+            id: '123e4567-e89b-12d3-a456-426614174006',
+            customerId: '123e4567-e89b-12d3-a456-426614174000',
+            orderId: 'order-4',
+            invoiceNumber: 'INV-TEST-DRAFT',
+            currency: 'YER',
+            commercialStatus: CommercialStatus.draft,
+            accountingStatus: AccountingStatus.posted,
+            total: '500',
+            lines: [],
+          ),
+        ].where((invoice) {
+          return status == null || invoice.commercialStatus == status;
+        }).toList();
+    return ApiSuccess(
+      PageResult<SalesInvoice>(
+        page: page,
+        pageSize: pageSize,
+        total: invoices.length,
+        items: invoices,
+      ),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _FakeCustomersRepository implements CustomersRepository {
   @override

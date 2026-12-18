@@ -470,8 +470,8 @@ class _PaymentFormCardState extends State<PaymentFormCard> {
                             disabledReason: widget.enabled
                                 ? null
                                 : (isArabic
-                                      ? 'يتطلب هذا الإجراء صلاحية sales.modify.'
-                                      : 'This action requires the sales.modify permission.'),
+                                      ? 'يتطلب هذا الإجراء صلاحية sales.payment.record.'
+                                      : 'This action requires the sales.payment.record permission.'),
                           ),
                         ],
                       ),

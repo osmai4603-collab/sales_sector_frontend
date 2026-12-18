@@ -10,6 +10,8 @@ import 'package:sales_sector_frontend/ui/routes/app_routes.dart';
 import 'package:sales_sector_frontend/ui/screens/invoicing/invoicing_screen.dart';
 import 'package:sales_sector_frontend/ui/screens/orders/order_approvals_panel.dart';
 import 'package:sales_sector_frontend/ui/screens/orders/order_models.dart';
+import 'package:sales_sector_frontend/ui/screens/customers/customers_screen.dart';
+import 'package:sales_sector_frontend/ui/screens/payments/payments_screen.dart';
 import 'package:sales_sector_frontend/ui/state/app_ui_state_controller.dart';
 import 'package:sales_sector_frontend/core/utils/decimal_money.dart';
 
@@ -150,8 +152,6 @@ void main() {
       AppRoutes.orders: 'sales.create',
       AppRoutes.deliveriesNew: 'sales.modify',
       AppRoutes.invoices: 'sales.approve',
-      AppRoutes.payments: 'sales.modify',
-      AppRoutes.returns: 'sales.approve',
     };
 
     for (final route in protectedRoutes.keys) {
@@ -164,6 +164,262 @@ void main() {
       );
     }
 
+    appRouter.dispose();
+    uiState.dispose();
+    session.dispose();
+  });
+
+  testWidgets('sales.create alone opens customer list and detail with Create', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final uiState = AppUiStateController(preferences: preferences);
+    final session = SessionController()
+      ..updateScope(
+        const SessionScope(
+          userId: 'customer-creator',
+          roles: {},
+          permissions: {'sales.create'},
+          authenticated: true,
+        ),
+      );
+    final appRouter = AppRouter(uiState: uiState, sessionController: session);
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: const SalesCoreTheme().light,
+        routerConfig: appRouter.router,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_currentPath(appRouter), AppRoutes.customers);
+    expect(
+      tester.widget<CustomersScreen>(find.byType(CustomersScreen)).canCreate,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<CustomersScreen>(find.byType(CustomersScreen))
+          .canChangeStatus,
+      isFalse,
+    );
+
+    appRouter.router.go('/customers/customer-123');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_currentPath(appRouter), '/customers/customer-123');
+    final detail = tester.widget<CustomersScreen>(find.byType(CustomersScreen));
+    expect(detail.initialCustomerId, 'customer-123');
+    expect(detail.canCreate, isTrue);
+    expect(detail.canChangeStatus, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 300));
+    appRouter.dispose();
+    uiState.dispose();
+    session.dispose();
+  });
+
+  testWidgets(
+    'customer routes stay readable but hide Create without permission',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final uiState = AppUiStateController(preferences: preferences);
+      final session = SessionController()
+        ..updateScope(
+          const SessionScope(
+            userId: 'customer-reader',
+            roles: {'sales.read'},
+            permissions: {'sales.read'},
+            authenticated: true,
+          ),
+        );
+      final appRouter = AppRouter(uiState: uiState, sessionController: session);
+
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: const SalesCoreTheme().light,
+          routerConfig: appRouter.router,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      appRouter.router.go(AppRoutes.customers);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_currentPath(appRouter), AppRoutes.customers);
+      expect(
+        tester.widget<CustomersScreen>(find.byType(CustomersScreen)).canCreate,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<CustomersScreen>(find.byType(CustomersScreen))
+            .canChangeStatus,
+        isFalse,
+      );
+      expect(find.text('Create customer'), findsNothing);
+
+      appRouter.router.go('/customers/customer-123');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_currentPath(appRouter), '/customers/customer-123');
+      expect(
+        tester.widget<CustomersScreen>(find.byType(CustomersScreen)).canCreate,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<CustomersScreen>(find.byType(CustomersScreen))
+            .canChangeStatus,
+        isFalse,
+      );
+
+      session.updateScope(
+        const SessionScope(
+          userId: 'customer-modifier',
+          roles: {'sales.modify'},
+          permissions: {'sales.modify'},
+          authenticated: true,
+        ),
+      );
+      appRouter.router.go(AppRoutes.customers);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_currentPath(appRouter), AppRoutes.customers);
+      expect(
+        tester.widget<CustomersScreen>(find.byType(CustomersScreen)).canCreate,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<CustomersScreen>(find.byType(CustomersScreen))
+            .canChangeStatus,
+        isTrue,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 300));
+      appRouter.dispose();
+      uiState.dispose();
+      session.dispose();
+    },
+  );
+
+  testWidgets('read-only permission can inspect delivery history and details', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final uiState = AppUiStateController(preferences: preferences);
+    final session = SessionController()
+      ..updateScope(
+        const SessionScope(
+          userId: 'delivery-reader',
+          roles: {'sales.read'},
+          permissions: {'sales.read'},
+          authenticated: true,
+        ),
+      );
+    final appRouter = AppRouter(uiState: uiState, sessionController: session);
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: const SalesCoreTheme().light,
+        routerConfig: appRouter.router,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    appRouter.router.go(AppRoutes.deliveries);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_currentPath(appRouter), AppRoutes.deliveries);
+    appRouter.router.go('/deliveries/delivery-123');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_currentPath(appRouter), '/deliveries/delivery-123');
+
+    appRouter.router.go(AppRoutes.returns);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_currentPath(appRouter), AppRoutes.returns);
+
+    appRouter.router.go(AppRoutes.deliveriesNew);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_currentPath(appRouter), AppRoutes.reports);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 300));
+    appRouter.dispose();
+    uiState.dispose();
+    session.dispose();
+  });
+
+  testWidgets('payment read access and mutation permissions stay distinct', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final uiState = AppUiStateController(preferences: preferences);
+    final session = SessionController()
+      ..updateScope(
+        const SessionScope(
+          userId: 'payment-reader',
+          roles: {'sales.read'},
+          permissions: {'sales.read'},
+          authenticated: true,
+        ),
+      );
+    final appRouter = AppRouter(uiState: uiState, sessionController: session);
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: const SalesCoreTheme().light,
+        routerConfig: appRouter.router,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    appRouter.router.go(AppRoutes.payments);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_currentPath(appRouter), AppRoutes.payments);
+    final readOnlyScreen = tester.widget<PaymentsScreen>(
+      find.byType(PaymentsScreen),
+    );
+    expect(readOnlyScreen.canRecordPayments, isFalse);
+    expect(readOnlyScreen.canRefundPayments, isFalse);
+
+    session.updateScope(
+      const SessionScope(
+        userId: 'cashier',
+        roles: {'Cashier'},
+        permissions: {'sales.payment.record', 'sales.read'},
+        authenticated: true,
+      ),
+    );
+    appRouter.router.go(AppRoutes.customers);
+    await tester.pump(const Duration(milliseconds: 300));
+    appRouter.router.go(AppRoutes.payments);
+    await tester.pump(const Duration(milliseconds: 300));
+    final cashierScreen = tester.widget<PaymentsScreen>(
+      find.byType(PaymentsScreen),
+    );
+    expect(cashierScreen.canRecordPayments, isTrue);
+    expect(cashierScreen.canRefundPayments, isFalse);
+
+    session.updateScope(
+      const SessionScope(
+        userId: 'refund-operator',
+        roles: {'sales.modify'},
+        permissions: {'sales.modify'},
+        authenticated: true,
+      ),
+    );
+    appRouter.router.go(AppRoutes.customers);
+    await tester.pump(const Duration(milliseconds: 300));
+    appRouter.router.go(AppRoutes.payments);
+    await tester.pump(const Duration(milliseconds: 300));
+    final refundScreen = tester.widget<PaymentsScreen>(
+      find.byType(PaymentsScreen),
+    );
+    expect(refundScreen.canRecordPayments, isFalse);
+    expect(refundScreen.canRefundPayments, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 300));
     appRouter.dispose();
     uiState.dispose();
     session.dispose();
@@ -217,3 +473,6 @@ void main() {
     session.dispose();
   });
 }
+
+String _currentPath(AppRouter appRouter) =>
+    appRouter.router.routeInformationProvider.value.uri.path;

@@ -16,6 +16,7 @@ import '../screens/customers/customers_screen.dart';
 import '../screens/quotations/quotations_screen.dart';
 import '../screens/orders/sales_orders_screen.dart';
 import '../screens/deliveries/delivery_recording_screen.dart';
+import '../screens/deliveries/delivery_history_screen.dart';
 import '../screens/invoicing/invoicing_screen.dart';
 import '../screens/payments/payments_screen.dart';
 import '../screens/returns/sales_returns_screen.dart';
@@ -67,23 +68,43 @@ class AppRouter {
         if (state.uri.path == AppRoutes.login) return null;
         return AppRoutes.login;
       }
+      final landingRoute = scope.hasPermission('sales.read')
+          ? AppRoutes.reports
+          : scope.hasAnyPermission(['sales.create', 'sales.modify'])
+          ? AppRoutes.customers
+          : scope.hasPermission('sales.payment.record')
+          ? AppRoutes.payments
+          : scope.hasPermission('sales.approve')
+          ? AppRoutes.orders
+          : AppRoutes.login;
       if (state.uri.path == AppRoutes.login ||
           state.uri.path == '/unauthenticated') {
-        return AppRoutes.reports;
+        return landingRoute == AppRoutes.login ? null : landingRoute;
       }
 
       const routePermissions = <String, List<String>>{
-        AppRoutes.customers: ['sales.read', 'sales.modify'],
-        AppRoutes.customerDetail: ['sales.read', 'sales.modify'],
+        AppRoutes.customers: ['sales.read', 'sales.create', 'sales.modify'],
+        AppRoutes.customerDetail: ['sales.read', 'sales.create', 'sales.modify'],
         AppRoutes.products: ['sales.read', 'sales.modify'],
         AppRoutes.productDetail: ['sales.read', 'sales.modify'],
         AppRoutes.pricingSimulator: ['sales.read', 'pricing.read'],
         AppRoutes.quotations: ['sales.create', 'sales.modify'],
         AppRoutes.orders: ['sales.create', 'sales.approve', 'sales.modify'],
+        AppRoutes.deliveries: ['sales.read'],
+        AppRoutes.deliveryDetail: ['sales.read'],
         AppRoutes.deliveriesNew: ['sales.modify'],
         AppRoutes.invoices: ['sales.create', 'sales.approve', 'sales.modify'],
-        AppRoutes.payments: ['sales.modify'],
-        AppRoutes.returns: ['sales.create', 'sales.approve', 'sales.modify'],
+        AppRoutes.payments: [
+          'sales.read',
+          'sales.payment.record',
+          'sales.modify',
+        ],
+        AppRoutes.returns: [
+          'sales.read',
+          'sales.create',
+          'sales.approve',
+          'sales.modify',
+        ],
         AppRoutes.reports: ['sales.read'],
       };
       var routePath = state.uri.path;
@@ -91,12 +112,15 @@ class AppRouter {
         routePath = AppRoutes.customerDetail;
       } else if (routePath.startsWith('${AppRoutes.products}/')) {
         routePath = AppRoutes.productDetail;
+      } else if (routePath.startsWith('${AppRoutes.deliveries}/') &&
+          routePath != AppRoutes.deliveriesNew) {
+        routePath = AppRoutes.deliveryDetail;
       }
       final required = routePermissions[routePath];
       if (required != null && !scope.hasAnyPermission(required)) {
-        return AppRoutes.reports;
+        return landingRoute;
       }
-      if (state.uri.path == '/') return AppRoutes.reports;
+      if (state.uri.path == '/') return landingRoute;
       return null;
     },
     routes: [
@@ -147,9 +171,10 @@ class AppRouter {
             path: AppRoutes.customers,
             name: AppRouteNames.customers,
             builder: (context, state) => CustomersScreen(
-              canCreate:
-                  sessionController.scope.roles.contains('sales.modify') ||
-                  sessionController.scope.permissions.contains('sales.modify'),
+              canCreate: sessionController.scope.hasPermission('sales.create'),
+              canChangeStatus: sessionController.scope.hasPermission(
+                'sales.modify',
+              ),
             ),
           ),
           GoRoute(
@@ -157,9 +182,10 @@ class AppRouter {
             name: AppRouteNames.customerDetail,
             builder: (context, state) => CustomersScreen(
               initialCustomerId: state.pathParameters['id'],
-              canCreate:
-                  sessionController.scope.roles.contains('sales.modify') ||
-                  sessionController.scope.permissions.contains('sales.modify'),
+              canCreate: sessionController.scope.hasPermission('sales.create'),
+              canChangeStatus: sessionController.scope.hasPermission(
+                'sales.modify',
+              ),
             ),
           ),
           GoRoute(
@@ -190,8 +216,15 @@ class AppRouter {
             path: AppRoutes.quotations,
             name: AppRouteNames.quotations,
             onExit: (context, state) => dirtyFormGuard.confirmExit(context),
-            builder: (context, state) =>
-                QuotationsScreen(dirtyFormGuard: dirtyFormGuard),
+            builder: (context, state) => QuotationsScreen(
+              dirtyFormGuard: dirtyFormGuard,
+              canCreateQuotation: sessionController.scope.hasPermission(
+                'sales.create',
+              ),
+              canConfirmQuotation: sessionController.scope.hasPermission(
+                'sales.modify',
+              ),
+            ),
           ),
           GoRoute(
             path: AppRoutes.orders,
@@ -202,11 +235,28 @@ class AppRouter {
             ),
           ),
           GoRoute(
+            path: AppRoutes.deliveries,
+            name: AppRouteNames.deliveries,
+            builder: (context, state) => DeliveryHistoryScreen(
+              initialOrderId: state.uri.queryParameters['order_id'],
+              initialQuery: state.uri.queryParameters['q'],
+            ),
+          ),
+          GoRoute(
             path: AppRoutes.deliveriesNew,
             name: AppRouteNames.deliveriesNew,
             onExit: (context, state) => dirtyFormGuard.confirmExit(context),
             builder: (context, state) => DeliveryRecordingScreen(
               initialOrderId: state.uri.queryParameters['order_id'],
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.deliveryDetail,
+            name: AppRouteNames.deliveryDetail,
+            builder: (context, state) => DeliveryDetailScreen(
+              deliveryId: state.pathParameters['id']!,
+              initialOrderId: state.uri.queryParameters['order_id'],
+              initialQuery: state.uri.queryParameters['q'],
             ),
           ),
           GoRoute(
@@ -223,16 +273,29 @@ class AppRouter {
             onExit: (context, state) => dirtyFormGuard.confirmExit(context),
             builder: (context, state) => PaymentsScreen(
               dirtyFormGuard: dirtyFormGuard,
-              canModifySales:
-                  sessionController.scope.roles.contains('sales.modify') ||
-                  sessionController.scope.permissions.contains('sales.modify'),
+              canRecordPayments: sessionController.scope.hasPermission(
+                'sales.payment.record',
+              ),
+              canRefundPayments: sessionController.scope.hasPermission(
+                'sales.modify',
+              ),
             ),
           ),
           GoRoute(
             path: AppRoutes.returns,
             name: AppRouteNames.returns,
             onExit: (context, state) => dirtyFormGuard.confirmExit(context),
-            builder: (context, state) => const SalesReturnsScreen(),
+            builder: (context, state) => SalesReturnsScreen(
+              canCreateReturns: sessionController.scope.hasPermission(
+                'sales.create',
+              ),
+              canApproveReturns: sessionController.scope.hasPermission(
+                'sales.approve',
+              ),
+              canModifyReturns: sessionController.scope.hasPermission(
+                'sales.modify',
+              ),
+            ),
           ),
         ],
       ),

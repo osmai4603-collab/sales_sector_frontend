@@ -27,10 +27,18 @@ enum _QuotationFilter {
 }
 
 class QuotationsScreen extends StatefulWidget {
-  const QuotationsScreen({super.key, this.dirtyFormGuard, this.controller});
+  const QuotationsScreen({
+    super.key,
+    this.dirtyFormGuard,
+    this.controller,
+    this.canCreateQuotation = true,
+    this.canConfirmQuotation = true,
+  });
 
   final DirtyFormGuard? dirtyFormGuard;
   final QuotationsController? controller;
+  final bool canCreateQuotation;
+  final bool canConfirmQuotation;
 
   @override
   State<QuotationsScreen> createState() => _QuotationsScreenState();
@@ -154,19 +162,6 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
     await _runCommand(() => _controller.create(input));
   }
 
-  Future<void> _editQuotation(QuotationViewModel quotation) async {
-    _dirtyFormGuard.markDirty(true);
-    final input = await showDialog<CreateQuotationInput>(
-      context: context,
-      builder: (_) => _QuotationEditorDialog(quotation: quotation),
-    );
-    if (input == null) {
-      _dirtyFormGuard.markDirty(false);
-      return;
-    }
-    await _runCommand(() => _controller.update(quotation.id, input));
-  }
-
   Future<void> _navigateToCustomers() async {
     if (!await _dirtyFormGuard.confirmExit(context)) return;
     _dirtyFormGuard.markDirty(false);
@@ -225,12 +220,14 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                         icon: const Icon(Icons.people_outline),
                         label: Text(_isArabic ? 'العملاء' : 'Customers'),
                       ),
-                      FilledButton.icon(
-                        key: const ValueKey('quotation-new-button'),
-                        onPressed: _commandInProgress ? null : _createQuotation,
-                        icon: const Icon(Icons.add),
-                        label: Text(_isArabic ? 'عرض جديد' : 'New quotation'),
-                      ),
+                      if (widget.canCreateQuotation)
+                        FilledButton.icon(
+                          key: const ValueKey('quotation-new-button'),
+                          onPressed:
+                              _commandInProgress ? null : _createQuotation,
+                          icon: const Icon(Icons.add),
+                          label: Text(_isArabic ? 'عرض جديد' : 'New quotation'),
+                        ),
                     ],
                   ),
                   SizedBox(height: tokens.spacing.medium),
@@ -351,9 +348,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
   Widget _buildEditor(QuotationViewModel quotation, SalesThemeTokens tokens) {
     final places = CurrencyPlaces.placesFor(quotation.currency);
     final status = quotation.status.toLowerCase();
-    final canEdit = status == 'draft';
-    final canConfirm = status == 'draft' || status == 'sent';
-    final canConvert = status == 'confirmed';
+    final canConfirm =
+        widget.canConfirmQuotation &&
+        (status == 'draft' || status == 'sent');
     final isExpired =
         quotation.validUntil != null &&
         DateTime.now().toUtc().isAfter(quotation.validUntil!.toUtc());
@@ -430,51 +427,18 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
               spacing: tokens.spacing.small,
               runSpacing: tokens.spacing.small,
               children: [
-                OutlinedButton(
-                  onPressed: canEdit && !_commandInProgress
-                      ? () => _editQuotation(quotation)
-                      : null,
-                  child: Text(_isArabic ? 'تعديل البنود' : 'Edit lines'),
-                ),
-                OutlinedButton(
-                  onPressed: canEdit && !_commandInProgress
-                      ? () => _runCommand(() => _controller.send(quotation.id))
-                      : null,
-                  child: Text(_isArabic ? 'إرسال' : 'Send'),
-                ),
-                OutlinedButton(
-                  onPressed: status == 'draft' || status == 'sent'
-                      ? () =>
-                            _runCommand(() => _controller.reject(quotation.id))
-                      : null,
-                  child: Text(_isArabic ? 'رفض' : 'Reject'),
-                ),
-                OutlinedButton(
-                  onPressed: status != 'cancelled' && status != 'converted'
-                      ? () =>
-                            _runCommand(() => _controller.cancel(quotation.id))
-                      : null,
-                  child: Text(_isArabic ? 'إلغاء' : 'Cancel'),
-                ),
-                OutlinedButton(
-                  onPressed: canConvert && !_commandInProgress
-                      ? () =>
-                            _runCommand(() => _controller.convert(quotation.id))
-                      : null,
-                  child: Text(
-                    _isArabic ? 'تحويل إلى أمر بيع' : 'Convert to order',
+                if (canConfirm)
+                  SalesActionButton(
+                    key: ValueKey('${quotation.id}-confirm'),
+                    label: _isArabic ? 'تأكيد العرض' : 'Confirm quotation',
+                    icon: Icons.check,
+                    onPressed: !isExpired && !_commandInProgress
+                        ? () => _runCommand(
+                            () => _controller.confirm(quotation.id),
+                          )
+                        : null,
+                    disabledReason: isExpired ? '409 ErrQuotationExpired' : null,
                   ),
-                ),
-                SalesActionButton(
-                  key: ValueKey('${quotation.id}-confirm'),
-                  label: _isArabic ? 'تأكيد العرض' : 'Confirm quotation',
-                  icon: Icons.check,
-                  onPressed: canConfirm && !isExpired && !_commandInProgress
-                      ? () =>
-                            _runCommand(() => _controller.confirm(quotation.id))
-                      : null,
-                  disabledReason: isExpired ? '409 ErrQuotationExpired' : null,
-                ),
               ],
             ),
           ],
@@ -504,8 +468,7 @@ class _Summary extends StatelessWidget {
 }
 
 class _QuotationEditorDialog extends StatefulWidget {
-  const _QuotationEditorDialog({this.quotation});
-  final QuotationViewModel? quotation;
+  const _QuotationEditorDialog();
 
   @override
   State<_QuotationEditorDialog> createState() => _QuotationEditorDialogState();
@@ -525,28 +488,20 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
   @override
   void initState() {
     super.initState();
-    final quotation = widget.quotation;
-    final line = quotation != null && quotation.lines.isNotEmpty
-        ? quotation.lines.first
-        : null;
     final now = DateTime.now().toUtc();
-    _customer = TextEditingController(text: quotation?.customerId ?? '');
-    _currency = TextEditingController(text: quotation?.currency ?? 'YER');
-    _number = TextEditingController(text: quotation?.quotationNumber ?? '');
-    _issue = TextEditingController(
-      text: _dateText(quotation?.issueDate ?? now),
-    );
+    _customer = TextEditingController();
+    _currency = TextEditingController(text: 'YER');
+    _number = TextEditingController();
+    _issue = TextEditingController(text: _dateText(now));
     _validUntil = TextEditingController(
-      text: _dateText(
-        quotation?.validUntil ?? now.add(const Duration(days: 14)),
-      ),
+      text: _dateText(now.add(const Duration(days: 14))),
     );
-    _product = TextEditingController(text: line?.productId ?? '');
+    _product = TextEditingController();
     _quantity = TextEditingController(
-      text: line?.quantity.toPlainString() ?? '1',
+      text: '1',
     );
     _price = TextEditingController(
-      text: line?.unitPrice.toPlainString() ?? '0',
+      text: '0',
     );
   }
 
@@ -605,9 +560,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
     if (quantity.isNegative || quantity.isZero || price.isNegative) return;
     final lineTotal = quantity.multiply(price).roundToPlaces(places);
     final line = QuotationLineViewModel(
-      id: widget.quotation != null && widget.quotation!.lines.isNotEmpty
-          ? widget.quotation!.lines.first.id
-          : null,
+      id: null,
       productId: _product.text.trim(),
       uomId: null,
       quantity: quantity,
@@ -635,9 +588,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     return AlertDialog(
       title: Text(
-        widget.quotation == null
-            ? (isArabic ? 'إنشاء عرض سعر' : 'Create quotation')
-            : (isArabic ? 'تعديل العرض' : 'Edit quotation'),
+        isArabic ? 'إنشاء عرض سعر' : 'Create quotation',
       ),
       content: SizedBox(
         width: 520,
@@ -670,9 +621,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
                   ),
                 ),
                 TextFormField(
-                  key: widget.quotation == null
-                      ? null
-                      : ValueKey('${widget.quotation!.id}-issue'),
+                  key: const ValueKey('quotation-create-issue'),
                   controller: _issue,
                   decoration: const InputDecoration(
                     labelText: 'Issue Date YYYY-MM-DD',
@@ -721,7 +670,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(isArabic ? 'حفظ' : 'Save'),
+          child: Text(isArabic ? 'إنشاء' : 'Create'),
         ),
       ],
     );

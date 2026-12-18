@@ -37,6 +37,7 @@ class _AppShellState extends State<AppShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _sidebarCollapsed = false;
   SessionScope get _scope => widget.sessionController.scope;
+  Set<String> get _navigationGrants => {..._scope.roles, ..._scope.permissions};
 
   @override
   void initState() {
@@ -99,7 +100,7 @@ class _AppShellState extends State<AppShell> {
 
           final sidebar = AppSidebar(
             locale: widget.uiState.locale,
-            roles: _scope.roles,
+            roles: _navigationGrants,
             isRail: isRail || _sidebarCollapsed,
           );
 
@@ -149,7 +150,7 @@ class _AppShellState extends State<AppShell> {
                     width: SalesLayout.sidebarExpandedWidth,
                     child: AppSidebar(
                       locale: widget.uiState.locale,
-                      roles: _scope.roles,
+                      roles: _navigationGrants,
                     ),
                   )
                 : null,

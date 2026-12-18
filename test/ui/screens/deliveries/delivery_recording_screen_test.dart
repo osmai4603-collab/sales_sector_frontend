@@ -53,6 +53,16 @@ void main() {
           builder: (context, state) =>
               const Scaffold(body: Center(child: Text('Reached invoices'))),
         ),
+        GoRoute(
+          path: '/deliveries/:id',
+          builder: (context, state) => Scaffold(
+            body: Center(
+              child: Text(
+                'Reached delivery ${state.pathParameters['id']} for order ${state.uri.queryParameters['order_id']}',
+              ),
+            ),
+          ),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -187,6 +197,12 @@ void main() {
           .widget<FilledButton>(find.byKey(const ValueKey('delivery-submit')))
           .onPressed,
       isNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('delivery-view-details')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Reached delivery delivery-001 for order order-00181'),
+      findsOneWidget,
     );
   });
 

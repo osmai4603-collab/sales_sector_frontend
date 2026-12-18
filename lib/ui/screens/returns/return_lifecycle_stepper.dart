@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/themes/design_tokens.dart';
 
-enum SalesReturnStage { requested, approved, inspected, completed }
+enum SalesReturnStage { requested, approved, inspected, completed, rejected }
 
 class ReturnLifecycleStepper extends StatelessWidget {
   const ReturnLifecycleStepper({
@@ -28,6 +28,19 @@ class ReturnLifecycleStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = SalesThemeTokens.of(context);
+    if (stage == SalesReturnStage.rejected) {
+      return Semantics(
+        container: true,
+        label: isArabic ? 'المرتجع مرفوض نهائيًا' : 'Return rejected',
+        child: _StageItem(
+          label: isArabic ? 'مرفوض' : 'Rejected',
+          icon: Icons.cancel_outlined,
+          isCurrent: true,
+          isComplete: false,
+          isArabic: isArabic,
+        ),
+      );
+    }
     final currentIndex = stage.index;
     final compact = MediaQuery.sizeOf(context).width < 600;
 

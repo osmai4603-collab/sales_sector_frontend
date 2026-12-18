@@ -16,12 +16,40 @@ void main() {
     expect(find.text('Draft'), findsWidgets);
     expect(find.text('Confirmed'), findsWidgets);
     expect(find.text('Expired'), findsWidgets);
-    expect(find.text('Send'), findsOneWidget);
-    expect(find.text('Convert to order'), findsOneWidget);
+    expect(find.text('Edit lines'), findsNothing);
+    expect(find.text('Send'), findsNothing);
+    expect(find.text('Reject'), findsNothing);
+    expect(find.text('Cancel'), findsNothing);
+    expect(find.text('Convert to order'), findsNothing);
+    expect(find.text('Confirm quotation'), findsWidgets);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Expired'));
     await tester.pumpAndSettle();
     expect(find.text('Expired'), findsWidgets);
+  });
+
+  testWidgets('gates create and confirm by their separate permissions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _QuotationsTestApp(
+        canCreateQuotation: true,
+        canConfirmQuotation: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('quotation-new-button')), findsOneWidget);
+    expect(find.text('Confirm quotation'), findsNothing);
+
+    await tester.pumpWidget(
+      _QuotationsTestApp(
+        canCreateQuotation: false,
+        canConfirmQuotation: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('quotation-new-button')), findsNothing);
+    expect(find.text('Confirm quotation'), findsWidgets);
   });
 
   testWidgets('validates Gregorian dates and guards customer navigation', (
@@ -30,12 +58,12 @@ void main() {
     await tester.pumpWidget(_QuotationsTestApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Edit lines'));
+    await tester.tap(find.text('New quotation'));
     await tester.pumpAndSettle();
-    final issueDateField = find.byKey(const ValueKey('quotation-draft-issue'));
+    final issueDateField = find.byKey(const ValueKey('quotation-create-issue'));
     await tester.ensureVisible(issueDateField);
     await tester.enterText(issueDateField, '2026-02-31');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     expect(
       find.text('Invalid Gregorian date'),
@@ -118,6 +146,14 @@ class _FakeQuotationsRepository implements QuotationsRepository {
 }
 
 class _QuotationsTestApp extends StatefulWidget {
+  const _QuotationsTestApp({
+    this.canCreateQuotation = true,
+    this.canConfirmQuotation = true,
+  });
+
+  final bool canCreateQuotation;
+  final bool canConfirmQuotation;
+
   @override
   State<_QuotationsTestApp> createState() => _QuotationsTestAppState();
 }
@@ -137,6 +173,8 @@ class _QuotationsTestAppState extends State<_QuotationsTestApp> {
           body: QuotationsScreen(
             dirtyFormGuard: _guard,
             controller: _controller,
+            canCreateQuotation: widget.canCreateQuotation,
+            canConfirmQuotation: widget.canConfirmQuotation,
           ),
         ),
       ),

@@ -119,7 +119,10 @@ class ReturnsController
       key: key,
       onState: (value) => commandState = value,
     );
-    if (result is CommandSuccess<SalesReturnViewModel>) await refresh();
+    if (result is CommandSuccess<SalesReturnViewModel>) {
+      detailState = AsyncSuccess(result.result);
+      await refresh();
+    }
     return result ?? commandState;
   }
 }
