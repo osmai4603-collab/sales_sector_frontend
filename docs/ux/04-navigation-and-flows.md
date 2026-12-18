@@ -4,10 +4,10 @@
 
 - Product/project: `sales_backend` — Order-to-Cash Modular Monolith
 - Artifact ID: `UX-DOC-NAVIGATION`
-- Version / status: `0.1.0` / `Draft` (Phase 5)
-- Last reviewed: `2026-12-11`
+- Version / status: `0.1.1` / `Draft` (P3-03 reconciliation)
+- Last reviewed: `2026-12-18`
 - Sources and versions:
-  - [`docs/ux/03-information-architecture.md`](03-information-architecture.md) (`v0.1.0`)
+  - [`docs/ux/03-information-architecture.md`](03-information-architecture.md) (`v0.1.1`)
   - [`docs/ux/02-platform-strategy.md`](02-platform-strategy.md) (`v0.1.0`)
   - [`docs/ui-requirements/03-needs-and-workflows.md`](../ui-requirements/03-needs-and-workflows.md) (`v1.0.0`, commit `8b59712`)
   - [`docs/ui-requirements/04-ia-and-screens.md`](../ui-requirements/04-ia-and-screens.md) (`v1.0.0`, commit `8b59712`)
@@ -36,10 +36,10 @@
 | `UX-NAV-005` | `SCR-004` (Pricing Simulator) | Sidebar `UX-IA-006`, `UX-SCR-003` | `SCR-005`, `SCR-006` | Standard browser history | `/pricing-simulator` | `sales.read` / `pricing.read` | Optional reset confirmation | `Ready` (`GAP-004`) |
 | `UX-NAV-006` | `SCR-005` (Quotations) | Sidebar `UX-IA-008` | `SCR-002` | Prompts if draft dirty | `/quotations` (UUID lookup/create) | `sales.create` / `sales.modify` | Dirty-form leave guard | `Conditional` (`GAP-001`, `GAP-004`, `GAP-005`, `GAP-014`) |
 | `UX-NAV-007` | `SCR-006` (Sales Orders) | Sidebar `UX-IA-009` | `SCR-007`, `SCR-008` | Prompts if draft dirty | `/orders` (UUID lookup/create) | `sales.create` / `sales.approve` / `sales.modify` | Dirty-form guard + `version` check | `Conditional` (`GAP-001`, `GAP-005`, `GAP-007`, `GAP-010`, `GAP-011`) |
-| `UX-NAV-008` | `SCR-007` (Deliveries) | Sidebar `UX-IA-010`, `SCR-006` | `SCR-006`, `SCR-008` | Prompts if delivery lines dirty | `/deliveries/new?order_id=` | `sales.modify` | Dirty-form guard + irreversible warning | `Conditional` (`GAP-001`, `GAP-005`) |
+| `UX-NAV-008` | `SCR-007` (Deliveries) | Sidebar `UX-IA-010`, `SCR-006` | `SCR-006`, `SCR-008` | Prompts if delivery lines dirty | `/deliveries`, `/deliveries/:id`, `/deliveries/new?order_id=` | `sales.read` for list/detail; `sales.modify` to record | Dirty-form guard + irreversible warning | `Ready` (`GAP-001`/`005` Closed) |
 | `UX-NAV-009` | `SCR-008` (Invoices & Notes) | Sidebar `UX-IA-012`, `SCR-006` | `SCR-009`, `SCR-011` | Prompts if draft dirty | `/invoices` | `sales.create` / `sales.approve` / `sales.modify` | Dirty-form guard + SoD check | `Conditional` (`GAP-001`, `GAP-005`) |
-| `UX-NAV-010` | `SCR-009` (Payments & Refunds) | Sidebar `UX-IA-013`, `SCR-008` | `SCR-008` | Prompts if payment form dirty | `/payments` | `sales.modify` (`GAP-015` affects `Cashier`) | Dirty-form guard + `idempotency_key` lock | `Partially Blocked` (`GAP-001`, `GAP-009`, `GAP-015`) |
-| `UX-NAV-011` | `SCR-011` (Sales Returns) | Sidebar `UX-IA-014`, `SCR-008` | `SCR-008` (Credit Note) | Prompts if return form dirty | `/returns` | `sales.create` / `sales.approve` / `sales.modify` | Dirty-form guard | `Partially Blocked` (`GAP-001`, `GAP-005`, `GAP-008`) |
+| `UX-NAV-010` | `SCR-009` (Payments & Refunds) | Sidebar `UX-IA-013`, `SCR-008` | `SCR-008` | Prompts if payment form dirty | `/payments` | `sales.read` (list/detail); `sales.payment.record` (payment/advance/allocate); `sales.modify` (refund) | Dirty-form guard + in-flight submit lock; endpoint-specific idempotency behavior | `Ready with conditions` (`GAP-001`/`009`/`015` Closed; allocation server-authoritative) |
+| `UX-NAV-011` | `SCR-011` (Sales Returns) | Sidebar `UX-IA-014`, `SCR-008` | `SCR-008` (Credit Note) | Prompts if return form dirty | `/returns` | `sales.read` (list/detail); `sales.create` / `sales.approve` / `sales.modify` (`reject` uses `sales.approve`) | Dirty-form guard | `Ready with conditions` (`GAP-001`/`005`/`008` Closed; reject has no reason body) |
 
 ## 4. Critical user journeys
 
@@ -62,7 +62,7 @@
 ### `UX-JNY-002` — Operational & Aging Reports Monitoring (`REL-001` Ready Path)
 
 - **User group / goal IDs:** `UX-USR-001`..`UX-USR-005` / `UX-GOAL-010`.
-- **Related requirement IDs:** `WF-010`, `UIR-025`..`027`, `NFR-005`.
+- **Related requirement IDs:** `WF-010`, `UIR-025`..`027`, `UIR-033`, `NFR-005`.
 - **Priority/criticality:** Must / `High`.
 - **Preconditions and permissions:** Valid JWT with `sales.read`.
 - **Trigger / entry point:** Default landing `UX-NAV-002` (`SCR-010`).
@@ -89,7 +89,7 @@
 - **Validation case IDs:** `UX-VAL-002`, `UX-VAL-003`, `UX-VAL-004`.
 - **Status / evidence:** `Conditional` (`GAP-001`, `GAP-005`, `GAP-007`, `GAP-010`).
 
-### `UX-JNY-004` — Delivery Recording (`REL-002` Conditional Path)
+### `UX-JNY-004` — Delivery Recording (`REL-002` Ready Path)
 
 - **User group / goal IDs:** `UX-USR-002` / `UX-GOAL-006`.
 - **Related requirement IDs:** `WF-006`, `UIR-016`, `STA-009`, `NFR-004`.
@@ -104,9 +104,9 @@
 - **Completion signal and user feedback:** Delivery number & `Recorded` immutable badge displayed.
 - **Data or unsaved-work implications:** In-memory draft only until `DEC-002` is resolved.
 - **Accessibility and locale considerations:** Arabic (`ar`, `RTL`) / English (`en`, `LTR`); `tabular-nums` for quantities; modal focus trap.
-- **Usability risks:** No order list/picker (`GAP-001`) forces manual `order_id` / `order_line_id` entry; irreversible submission risk.
+- **Usability risks:** The current recording form requires order context (the route can supply `order_id`); delivery list/detail is read-only. Irreversible submission requires confirmation.
 - **Validation case IDs:** `UX-VAL-002`, `UX-VAL-004`.
-- **Status / evidence:** `Conditional` (`GAP-001`, `GAP-005`).
+- **Status / evidence:** `Ready` (`GAP-001`/`GAP-005` Closed; delivery list/detail are read-only and use contract fields only).
 
 ### `UX-JNY-005` — Invoicing, SoD Posting, & Adjustment Notes (`REL-002` Conditional Path)
 
@@ -127,43 +127,43 @@
 - **Validation case IDs:** `UX-VAL-003`, `UX-VAL-004`, `UX-VAL-007`.
 - **Status / evidence:** `Conditional` (`GAP-001`, `GAP-005`).
 
-### `UX-JNY-006` — Payments, Allocation (Blocked), & Refunds (`REL-003` Partially Blocked Path)
+### `UX-JNY-006` — Payments, Allocation & Refunds (`REL-003` Ready with conditions)
 
-- **User group / goal IDs:** `UX-USR-002`, (`UX-USR-004` blocked `GAP-015`) / `UX-GOAL-008`.
+- **User group / goal IDs:** `UX-USR-002`, `UX-USR-004` (cashier record/allocate per final RBAC) / `UX-GOAL-008`.
 - **Related requirement IDs:** `WF-008`, `UIR-021`..`024`, `STA-013`.
 - **Priority/criticality:** Must / `Critical`.
-- **Preconditions and permissions:** `sales.modify` (`ACT-002`); `ACT-004` (`Cashier`) currently has `sales.read` only (`GAP-015`).
+- **Preconditions and permissions:** `sales.read` for payment list/detail; `sales.payment.record` for payment/advance/allocate (`ACT-002`/`ACT-004`); `sales.modify` for refund (`ACT-002`).
 - **Trigger / entry point:** Sidebar `UX-IA-013` (`UX-NAV-010`) or `UX-NAV-009` (`SCR-008`).
-- **Main path:** `UX-NAV-010` (`SCR-009`) -> Record Payment (`PAYMENT`) or Advance (`ADVANCE`) with client-generated `idempotency_key` -> (`AllocatePayment` **Blocked** by `GAP-009`).
-- **Alternate paths:** Issue `Refund` within refundable balance (`OPR-025`).
-- **Validation and decision points:** Amount `> 0`; `Refund <= refundable balance`; `AllocatePayment` disabled with `GAP-009` notice.
-- **Failure and recovery paths:** `Cashier` (`ACT-004`) receives `403` (`GAP-015`); duplicate `idempotency_key` safely returns stored payment; Timeout on `Refund` -> block auto-retry (`NFR-004`).
+- **Main path:** `UX-NAV-010` (`SCR-009`) -> Record Payment (`PAYMENT`) using the contract `Idempotency-Key` or Advance (`ADVANCE`, for which OpenAPI declares no such header) -> Allocate to posted invoice(s): API is one-invoice-per-request; per approved `CHG-006`, UI may submit selected invoices sequentially with independent client-generated keys and stop on failure/uncertain timeout. The allocation OpenAPI operation does not declare an `Idempotency-Key` header, so no server idempotency guarantee is assumed.
+- **Alternate paths:** Issue `Refund` within refundable balance (`OPR-025`, `sales.modify`).
+- **Validation and decision points:** Amount `> 0`; `Refund <= refundable balance`; allocation uses server-authoritative balances (invoice contract has no `open_balance` field). UI guards must not claim final allocation validity.
+- **Failure and recovery paths:** `403` when permission missing; duplicate contract-supported keys follow endpoint idempotency behavior; `409/422` on allocation -> reload balances and stop batch; allocation timeout is uncertain, so verify payment/allocation history before any new attempt (no blind retry).
 - **Cancel / interruption / resume behavior:** Dirty-form guard on unsaved payment/refund entry.
-- **Completion signal and user feedback:** Payment/Refund UUID and `CurrencyPlaces`-formatted amount displayed.
-- **Data or unsaved-work implications:** Generate fresh `idempotency_key` per new payment attempt; preserve key only for exact retry of same payload.
+- **Completion signal and user feedback:** Payment/Refund/Allocation result and refreshed `UnallocatedBalance` displayed (`CurrencyPlaces`).
+- **Data or unsaved-work implications:** Use contract `Idempotency-Key` values for payment/refund requests; OpenAPI declares no such header for advance. Per `CHG-006`, generate a separate client key for each allocation request; because the allocation contract does not declare that header, verify the resulting payment/allocation history before any retry after uncertainty.
 - **Accessibility and locale considerations:** Monetary `dir="ltr"` isolation, `tabular-nums`, `ar`/`en` error messages.
-- **Usability risks:** `AllocatePayment` blocked (`GAP-009`); `Cashier` RBAC mismatch (`GAP-015`).
+- **Usability risks:** Sequential multi-invoice allocation can partially complete; UI must show progress and stop on first failure/uncertainty.
 - **Validation case IDs:** `UX-VAL-004`, `UX-VAL-005`, `UX-VAL-007`.
-- **Status / evidence:** `Partially Blocked` (`GAP-001`, `GAP-009`, `GAP-015`).
+- **Status / evidence:** `Ready with conditions` (`GAP-001`/`GAP-009`/`GAP-015` Closed).
 
-### `UX-JNY-007` — Sales Returns Lifecycle (`REL-003` Partially Blocked Path)
+### `UX-JNY-007` — Sales Returns Lifecycle (`REL-003` Ready with conditions)
 
 - **User group / goal IDs:** `UX-USR-001`, `UX-USR-002` / `UX-GOAL-009`.
 - **Related requirement IDs:** `WF-009`, `UIR-028`..`032`, `STA-014`..`018`.
 - **Priority/criticality:** Should / `High`.
-- **Preconditions and permissions:** `sales.create` (`ACT-001`/`ACT-002`) to request; `sales.approve` (`ACT-002`) to approve; `sales.modify` (`ACT-002`) to inspect/complete.
+- **Preconditions and permissions:** `sales.read` for list/detail; `sales.create` (`ACT-001`/`ACT-002`) to request; `sales.approve` (`ACT-002`) to approve/reject; `sales.modify` (`ACT-002`) to inspect/complete.
 - **Trigger / entry point:** Sidebar `UX-IA-014` (`UX-NAV-011`) or `UX-NAV-009` (`SCR-008`).
 - **Main path:** `UX-NAV-011` (`SCR-011`) -> `RequestReturn` (`Requested`) -> `ApproveReturn` (`Approved`) -> `InspectReturn` (`Inspected`) -> `CompleteReturn` (`Completed`, auto-generates `CreditNote`).
-- **Alternate paths:** `RejectReturn` (`UIR-032`) is **Blocked** due to RBAC contradiction (`GAP-008`: `sales.modify` vs `sales.approve`).
-- **Validation and decision points:** Return quantity `<= returnable quantity` on linked invoice/delivery; non-empty reason.
-- **Failure and recovery paths:** `409` invalid state transition -> reload state; Timeout -> block auto-retry (`NFR-004`).
-- **Cancel / interruption / resume behavior:** Dirty-form guard on return request form.
-- **Completion signal and user feedback:** `Completed` status badge + explicit notice that `CreditNote` was auto-issued.
+- **Alternate paths:** `RejectReturn` (`Requested`/`Approved` only, `sales.approve`, no request body) -> `Rejected` terminal state.
+- **Validation and decision points:** Return quantity `<= returnable quantity` on linked invoice/delivery; non-empty reason for request. Reject confirmation has no reason field because current API contract accepts no body.
+- **Failure and recovery paths:** `403` when lacking `sales.approve` for approve/reject; `409` invalid state transition -> reload state; Timeout -> block auto-retry (`NFR-004`).
+- **Cancel / interruption / resume behavior:** Dirty-form guard on return request form; confirmation modal for reject/complete.
+- **Completion signal and user feedback:** `Completed` badge + explicit notice that `CreditNote` was auto-issued; `Rejected` terminal badge after reject.
 - **Data or unsaved-work implications:** In-memory only until `DEC-002` resolved.
 - **Accessibility and locale considerations:** Stepper/status badge with text+icon (`WCAG 1.4.1`), `ar`/`en` support.
-- **Usability risks:** `RejectReturn` unavailable (`GAP-008`); no return list `GET` (`GAP-001`).
+- **Usability risks:** No rejection reason captured by API (contract limitation; future CR only).
 - **Validation case IDs:** `UX-VAL-003`, `UX-VAL-004`.
-- **Status / evidence:** `Partially Blocked` (`GAP-001`, `GAP-005`, `GAP-008`).
+- **Status / evidence:** `Ready with conditions` (`GAP-001`/`GAP-005`/`GAP-008` Closed).
 
 ### `UX-JNY-008` — Customer Onboarding, UUID Lookup & Status Management (`WF-001` Conditional Path)
 
@@ -211,7 +211,7 @@
 - **Unsaved changes:** Prompt before route change on dirty forms; memory-only state preserved during `401` re-auth modal (`UX-DEC-005` Approved; no persistent browser storage).
 - **Session expiry / authentication change:** On `401`, halt requests and trigger External OIDC/IdP modal re-auth or redirect (`UX-DEC-004` Approved) + silent token refresh.
 - **Permission changes:** Backend `403` is authoritative (`NFR-001`); show `correlation_id` (`NFR-002`).
-- **Empty/unavailable destinations:** Show explicit empty-state guidance on `SCR-003`/`SCR-010`; exclude `GAP-012`/`GAP-013` destinations from navigation and show clear blocker notices on `GAP-008`/`GAP-009` actions.
+- **Empty/unavailable destinations:** Show explicit empty-state guidance on `SCR-003`/`SCR-010`; exclude `GAP-012`/`GAP-013` destinations from navigation. `GAP-008`/`GAP-009` are closed; RejectReturn and AllocatePayment follow their endpoint permissions rather than gap-blocker notices.
 - **Search/no-results:** On `SCR-003` client-side filter or `SCR-002` UUID lookup (`404`), preserve query and offer one-click clear/reset.
 - **Offline/interrupted connection:** Display offline/connection-lost banner; block automatic retries on financial mutations (`NFR-004`).
 
@@ -219,7 +219,7 @@
 
 - **Label consistency:** All sidebar labels match `03-information-architecture.md` in both `ar` and `en`.
 - **Orphaned screens/routes:** None; `SCR-001`..`SCR-011` all map to `UX-NAV-001`..`UX-NAV-011`.
-- **Permission contradictions:** `GAP-008` (`RejectReturn`) and `GAP-015` (`Cashier`) are explicitly isolated and flagged.
+- **Permission mapping:** RejectReturn requires `sales.approve`; payment/advance/allocation require `sales.payment.record`; refunds require `sales.modify`. These action-specific permissions follow the current OpenAPI contract and final RBAC.
 
 ## 7. Open decisions
 

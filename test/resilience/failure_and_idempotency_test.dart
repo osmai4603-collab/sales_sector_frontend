@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sales_api/sales_api.dart';
 import 'package:sales_sector_frontend/application/core/application_core.dart';
+import 'package:sales_sector_frontend/application/features/customers/customers_controller.dart';
 import 'package:sales_sector_frontend/core/network/interceptors/retry_interceptor.dart';
 import 'package:sales_sector_frontend/core/network/network.dart';
 import 'package:sales_sector_frontend/core/network/network_config.dart';
 import 'package:sales_sector_frontend/core/themes/sales_core_theme.dart';
+import 'package:sales_sector_frontend/repositories/customers_repository.dart';
 import 'package:sales_sector_frontend/ui/screens/payments/payment_form_card.dart';
 
 class _SequenceAdapter implements HttpClientAdapter {
@@ -167,13 +169,17 @@ void main() {
   ) async {
     var submitCount = 0;
     final completer = Completer<String?>();
+    final customersController = CustomersController(
+      repository: _SingleCustomerRepository(),
+    );
+    await customersController.load();
 
     await tester.pumpWidget(
       MaterialApp(
         theme: const SalesCoreTheme().light,
         home: Scaffold(
           body: PaymentFormCard(
-            currency: 'YER',
+            customersController: customersController,
             onSubmit: (type, customer, amount, key) {
               submitCount++;
               return completer.future;
@@ -183,6 +189,10 @@ void main() {
       ),
     );
 
+    await tester.tap(find.byKey(const ValueKey('payment-customer-select')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test customer').last);
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('payment-amount')),
       '250.50',
@@ -197,6 +207,7 @@ void main() {
 
     completer.complete(null);
     await tester.pumpAndSettle();
+    await customersController.close();
   });
 
   test('runCommand prevents duplicate approval with the same key', () async {
@@ -213,4 +224,37 @@ void main() {
     expect((await first)?.data, 'approved');
     await cubit.close();
   });
+}
+
+class _SingleCustomerRepository implements CustomersRepository {
+  @override
+  Future<ApiResult<PageResult<CustomerProfile>>> list({
+    int page = 1,
+    int pageSize = 20,
+    String? query,
+    String? status,
+    RequestContext? context,
+  }) async => const ApiSuccess(
+    PageResult<CustomerProfile>(
+      page: 1,
+      pageSize: 20,
+      total: 1,
+      items: [
+        CustomerProfile(
+          id: '123e4567-e89b-12d3-a456-426614174000',
+          tenantId: 'tenant-1',
+          companyId: 'company-1',
+          customerCode: 'C-001',
+          customerRef: 'REF-001',
+          name: 'Test customer',
+          defaultCurrency: 'YER',
+          paymentTermsDays: 30,
+          status: 'Active',
+        ),
+      ],
+    ),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

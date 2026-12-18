@@ -176,12 +176,22 @@ class CustomerProfileCard extends StatelessWidget {
               runSpacing: tokens.spacing.small,
               children: [
                 FilledButton.tonalIcon(
-                  onPressed: () => context.go('/quotations'),
+                  onPressed: () => context.go(
+                    Uri(
+                      path: '/quotations',
+                      queryParameters: {'customer_id': customer.uuid},
+                    ).toString(),
+                  ),
                   icon: const Icon(Icons.request_quote_outlined),
                   label: Text(isArabic ? 'إنشاء عرض سعر' : 'Create quotation'),
                 ),
                 FilledButton.tonalIcon(
-                  onPressed: () => context.go('/orders'),
+                  onPressed: () => context.go(
+                    Uri(
+                      path: '/orders',
+                      queryParameters: {'customer_id': customer.uuid},
+                    ).toString(),
+                  ),
                   icon: const Icon(Icons.shopping_cart_outlined),
                   label: Text(
                     isArabic ? 'إنشاء أمر بيع' : 'Create sales order',

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sales_api/sales_api.dart';
 import 'package:sales_sector_frontend/application/features/features.dart';
@@ -11,7 +12,8 @@ void main() {
   testWidgets('loads operational reports through ReportsController', (
     tester,
   ) async {
-    final controller = ReportsController(repository: _FakeReportsRepository());
+    final repository = _FakeReportsRepository();
+    final controller = ReportsController(repository: repository);
     final router = GoRouter(
       initialLocation: '/reports',
       routes: [
@@ -41,14 +43,25 @@ void main() {
       MaterialApp.router(
         locale: const Locale('en'),
         supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         theme: const SalesCoreTheme().light,
         routerConfig: router,
       ),
     );
+    expect(find.text('No successful report fetch yet'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1000));
 
     expect(find.text('Sales summary'), findsWidgets);
     expect(find.text('12500.000000 YER'), findsWidgets);
+    expect(
+      find.textContaining('Last successful report fetch:'),
+      findsOneWidget,
+    );
+    expect(controller.lastSuccessfulFetchAt, isNotNull);
 
     router.go('/reports?tab=backlog');
     await tester.pump(const Duration(milliseconds: 2000));
@@ -57,6 +70,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2000));
     expect(find.text('12500.000000 YER'), findsOneWidget);
 
+    router.go('/reports?tab=summary');
+    await tester.pump(const Duration(milliseconds: 2000));
+    final lastSuccessfulFetchAt = controller.lastSuccessfulFetchAt;
+    repository.failNextSummary = true;
+    await tester.tap(find.text('Refresh'));
+    await tester.pumpAndSettle();
+    expect(controller.lastSuccessfulFetchAt, lastSuccessfulFetchAt);
+    expect(
+      find.textContaining('Last successful report fetch:'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        theme: const SalesCoreTheme().light,
+        routerConfig: router,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('آخر جلب ناجح للتقارير:'), findsOneWidget);
+
     await tester.binding.setSurfaceSize(null);
     controller.close();
     router.dispose();
@@ -64,22 +105,30 @@ void main() {
 }
 
 class _FakeReportsRepository implements ReportsRepository {
+  bool failNextSummary = false;
+
   @override
   Future<ApiResult<SalesSummary>> salesSummary({
     required DateTime from,
     required DateTime to,
     RequestContext? context,
-  }) async => const ApiSuccess(
-    SalesSummary(
-      tenantId: 'tenant',
-      companyId: 'company',
-      amount: '12500',
-      quantity: '8',
-      operational: true,
-      fromDate: '2026-12-01',
-      toDate: '2026-12-11',
-    ),
-  );
+  }) async {
+    if (failNextSummary) {
+      failNextSummary = false;
+      return const ApiFailure(ServerError(message: 'Report unavailable'));
+    }
+    return const ApiSuccess(
+      SalesSummary(
+        tenantId: 'tenant',
+        companyId: 'company',
+        amount: '12500',
+        quantity: '8',
+        operational: true,
+        fromDate: '2026-12-01',
+        toDate: '2026-12-11',
+      ),
+    );
+  }
 
   @override
   Future<ApiResult<FulfillmentBacklog>> fulfillmentBacklog({

@@ -12,6 +12,7 @@ import '../../../core/utils/decimal_money.dart';
 import '../../../core/widgets/sales_widgets.dart';
 import 'pricing_line_grid.dart';
 import 'pricing_summary_card.dart';
+import 'pricing_draft_context.dart';
 
 class PricingLine {
   const PricingLine({
@@ -41,11 +42,15 @@ class PricingSimulatorScreen extends StatefulWidget {
     this.pricingController,
     this.customersController,
     this.catalogController,
+    this.initialCustomerId,
+    this.initialDraft,
   });
 
   final PricingController? pricingController;
   final CustomersController? customersController;
   final CatalogController? catalogController;
+  final String? initialCustomerId;
+  final PricingDraftContext? initialDraft;
 
   @override
   State<PricingSimulatorScreen> createState() => _PricingSimulatorScreenState();
@@ -63,6 +68,8 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
   CustomerViewModel? _customer;
   SellableItemViewModel? _selectedProduct;
   final DecimalMoney _documentDiscountPct = DecimalMoney.zero();
+  String? _pendingCustomerId;
+  PricingBreakdownViewModel? _pricingResult;
 
   @override
   void initState() {
@@ -74,8 +81,58 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
     _customersController =
         widget.customersController ?? sl<CustomersController>();
     _catalogController = widget.catalogController ?? sl<CatalogController>();
+    _applyInitialDraft();
     _customersController.load();
     _catalogController.load();
+  }
+
+  void _applyInitialDraft() {
+    final draft = widget.initialDraft;
+    _pricingResult = draft?.result;
+    final customerId = (widget.initialCustomerId ?? draft?.customerId)?.trim();
+    _pendingCustomerId = (customerId == null || customerId.isEmpty)
+        ? null
+        : customerId;
+    final currency = (draft?.currency ?? '').trim();
+    if (currency.isNotEmpty) _currency = currency.toUpperCase();
+    final draftLines = draft?.lines ?? const <PricingDraftLine>[];
+    if (draftLines.isNotEmpty) {
+      _lines = [
+        for (var i = 0; i < draftLines.length; i++)
+          PricingLine(
+            id: '${i + 1}',
+            sku: draftLines[i].sku,
+            name: draftLines[i].name,
+            productId: draftLines[i].productId,
+            quantity: draftLines[i].quantity,
+            unitPrice: draftLines[i].unitPrice,
+            lineDiscountPct: draftLines[i].lineDiscountPct,
+            taxRate: draftLines[i].taxRate,
+          ),
+      ];
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PricingSimulatorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialCustomerId != widget.initialCustomerId ||
+        oldWidget.initialDraft != widget.initialDraft) {
+      _applyInitialDraft();
+    }
+  }
+
+  void _syncCustomerSelection(List<CustomerViewModel> customers) {
+    final pending = _pendingCustomerId;
+    if (pending == null) return;
+    for (final customer in customers) {
+      if (customer.id.toLowerCase() == pending.toLowerCase()) {
+        _customer = customer;
+        _currency = customer.defaultCurrency;
+        _pendingCustomerId = null;
+        return;
+      }
+    }
   }
 
   @override
@@ -92,6 +149,7 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
       _customer = null;
       _selectedProduct = null;
       _currency = 'YER';
+      _pricingResult = null;
     });
     _pricingController.reset();
   }
@@ -114,11 +172,17 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
           taxRate: DecimalMoney.zero(places: places),
         ),
       ];
+      _pricingResult = null;
     });
+    _pricingController.reset();
   }
 
   void _removeLine(String id) {
-    setState(() => _lines = _lines.where((line) => line.id != id).toList());
+    setState(() {
+      _lines = _lines.where((line) => line.id != id).toList();
+      _pricingResult = null;
+    });
+    _pricingController.reset();
   }
 
   void _updateLine(PricingLine line) {
@@ -126,7 +190,9 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
       _lines = _lines
           .map((current) => current.id == line.id ? line : current)
           .toList();
+      _pricingResult = null;
     });
+    _pricingController.reset();
   }
 
   Future<void> _calculate() async {
@@ -149,6 +215,62 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
             )
             .toList(growable: false),
       ),
+    );
+    if (!mounted) return;
+    final state = _pricingController.state;
+    setState(() {
+      _pricingResult = state is AsyncSuccess<PricingBreakdownViewModel>
+          ? state.data
+          : null;
+    });
+  }
+
+  PricingDraftContext _draftContext() {
+    return PricingDraftContext(
+      customerId: _customer?.id ?? _pendingCustomerId,
+      currency: _currency,
+      result: _pricingResult,
+      lines: _lines
+          .map(
+            (line) => PricingDraftLine(
+              productId: line.productId,
+              sku: line.sku,
+              name: line.name,
+              quantity: line.quantity,
+              unitPrice: line.unitPrice,
+              lineDiscountPct: line.lineDiscountPct,
+              taxRate: line.taxRate,
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+
+  void _openQuotation() {
+    final draft = _draftContext();
+    context.go(
+      Uri(
+        path: '/quotations',
+        queryParameters: {
+          if ((draft.customerId ?? '').trim().isNotEmpty)
+            'customer_id': draft.customerId!.trim(),
+        },
+      ).toString(),
+      extra: draft.hasMeaningfulData ? draft : null,
+    );
+  }
+
+  void _openOrder() {
+    final draft = _draftContext();
+    context.go(
+      Uri(
+        path: '/orders',
+        queryParameters: {
+          if ((draft.customerId ?? '').trim().isNotEmpty)
+            'customer_id': draft.customerId!.trim(),
+        },
+      ).toString(),
+      extra: draft.hasMeaningfulData ? draft : null,
     );
   }
 
@@ -213,8 +335,22 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
                                 : state is PagedRefreshing<CustomerViewModel>
                                 ? state.items
                                 : const <CustomerViewModel>[];
+                            _syncCustomerSelection(customers);
+                            final selectedCustomer = _customer == null
+                                ? null
+                                : customers
+                                      .where(
+                                        (c) =>
+                                            c.id.toLowerCase() ==
+                                            _customer!.id.toLowerCase(),
+                                      )
+                                      .cast<CustomerViewModel?>()
+                                      .firstWhere(
+                                        (c) => c != null,
+                                        orElse: () => _customer,
+                                      );
                             return DropdownButtonFormField<CustomerViewModel>(
-                              initialValue: _customer,
+                              initialValue: selectedCustomer,
                               isExpanded: true,
                               decoration: InputDecoration(
                                 labelText: isArabic ? 'العميل' : 'Customer',
@@ -232,7 +368,9 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
                                 setState(() {
                                   _customer = customer;
                                   _currency = customer.defaultCurrency;
+                                  _pricingResult = null;
                                 });
+                                _pricingController.reset();
                               },
                             );
                           },
@@ -426,14 +564,14 @@ class _PricingSimulatorScreenState extends State<PricingSimulatorScreen> {
                     ),
                     SizedBox(width: tokens.spacing.small),
                     OutlinedButton(
-                      onPressed: () => context.go('/quotations'),
+                      onPressed: _openQuotation,
                       child: Text(
                         isArabic ? 'إنشاء عرض سعر' : 'Create quotation',
                       ),
                     ),
                     SizedBox(width: tokens.spacing.small),
                     FilledButton(
-                      onPressed: () => context.go('/orders'),
+                      onPressed: _openOrder,
                       child: Text(
                         isArabic ? 'متابعة إلى الأمر' : 'Continue to order',
                       ),

@@ -19,6 +19,10 @@ class ReportsController extends BaseController<AsyncViewState<Object>> {
 
   final ReportsRepository _repository;
 
+  DateTime? _lastSuccessfulFetchAt;
+
+  DateTime? get lastSuccessfulFetchAt => _lastSuccessfulFetchAt;
+
   Future<AsyncViewState<SalesSummaryViewModel>> loadSalesSummary({
     required DateTime from,
     required DateTime to,
@@ -28,6 +32,7 @@ class ReportsController extends BaseController<AsyncViewState<Object>> {
     if (isClosed) return AsyncInitial<SalesSummaryViewModel>();
     if (result.isSuccess) {
       final value = ReportsMapper.salesSummaryFromApi(result.data);
+      _recordSuccessfulFetch();
       final success = AsyncSuccess<SalesSummaryViewModel>(value);
       emit(success);
       return success;
@@ -47,6 +52,7 @@ class ReportsController extends BaseController<AsyncViewState<Object>> {
     final result = await _repository.fulfillmentBacklog();
     if (isClosed) return AsyncInitial<FulfillmentBacklog>();
     if (result.isSuccess) {
+      _recordSuccessfulFetch();
       final success = AsyncSuccess<FulfillmentBacklog>(result.data);
       emit(success);
       return success;
@@ -73,6 +79,7 @@ class ReportsController extends BaseController<AsyncViewState<Object>> {
       final items = result.data
           .map(ReportsMapper.commercialAgingFromApi)
           .toList();
+      _recordSuccessfulFetch();
       final success = items.isEmpty
           ? const AsyncEmpty<List<CommercialAgingViewModel>>()
           : AsyncSuccess<List<CommercialAgingViewModel>>(items);
@@ -88,4 +95,8 @@ class ReportsController extends BaseController<AsyncViewState<Object>> {
     int page = 1,
     int pageSize = 50,
   }) => loadCommercialAging(page: page, pageSize: pageSize);
+
+  void _recordSuccessfulFetch() {
+    _lastSuccessfulFetchAt = DateTime.now();
+  }
 }

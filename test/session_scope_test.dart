@@ -116,16 +116,14 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('router redirects missing permission to reports', (tester) async {
+  testWidgets('router redirects routes without permission to login', (
+    tester,
+  ) async {
     final preferences = sl<SharedPreferences>();
     final uiState = AppUiStateController(preferences: preferences);
     final controller = SessionController();
     controller.updateScope(
-      const SessionScope(
-        userId: 'real-user',
-        roles: {'sales.read'},
-        authenticated: true,
-      ),
+      const SessionScope(userId: 'real-user', roles: {}, authenticated: true),
     );
     final appRouter = AppRouter(
       uiState: uiState,
@@ -144,7 +142,7 @@ void main() {
 
     expect(
       appRouter.router.routeInformationProvider.value.uri.path,
-      AppRoutes.reports,
+      AppRoutes.login,
     );
 
     appRouter.dispose();

@@ -17,7 +17,10 @@ void main() {
 
   tearDown(() => controller.close());
 
-  Widget buildScreen({String currentUserId = 'user-01'}) {
+  Widget buildScreen({
+    String currentUserId = 'user-01',
+    String? initialOrderId = 'order-001',
+  }) {
     return MaterialApp(
       locale: const Locale('en'),
       supportedLocales: const [Locale('en'), Locale('ar')],
@@ -25,7 +28,7 @@ void main() {
       home: Scaffold(
         body: SalesOrdersScreen(
           controller: controller,
-          initialOrderId: 'order-001',
+          initialOrderId: initialOrderId,
           currentUserId: currentUserId,
         ),
       ),
@@ -66,6 +69,108 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
+  testWidgets(
+    'does not fall back to first order when requested id is missing',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: const [Locale('en'), Locale('ar')],
+          theme: const SalesCoreTheme().light,
+          home: Scaffold(
+            body: SalesOrdersScreen(
+              controller: controller,
+              initialOrderId: 'order-missing',
+              currentUserId: 'user-01',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sales order not found'), findsOneWidget);
+      expect(find.textContaining('order-missing'), findsOneWidget);
+      expect(find.text('SO-2026-00184'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('orders-clear-missing-filter')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('orders screen can navigate beyond the first page', (
+    tester,
+  ) async {
+    repository.paginated = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        theme: const SalesCoreTheme().light,
+        home: Scaffold(
+          body: SalesOrdersScreen(
+            controller: controller,
+            currentUserId: 'user-01',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Page 1 of 2 · Total 21'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('orders-next-page')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Page 2 of 2 · Total 21'), findsOneWidget);
+    expect(find.text('SO-2026-00185'), findsWidgets);
+  });
+
+  testWidgets('create order dialog uses customer context without demo IDs', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 1200));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        theme: const SalesCoreTheme().light,
+        home: Scaffold(
+          body: SalesOrdersScreen(
+            controller: controller,
+            initialCustomerId: 'customer-from-profile',
+            currentUserId: 'user-01',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final createButton = find.text('Create order');
+    await tester.ensureVisible(createButton);
+    await tester.tap(createButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('order-create-customer')),
+          )
+          .controller!
+          .text,
+      'customer-from-profile',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('order-create-product')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.binding.setSurfaceSize(null);
+  });
+
   testWidgets('requires confirmation before cancelling', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
     await tester.pumpWidget(buildScreen());
@@ -93,6 +198,7 @@ void main() {
 
 class _FakeOrdersRepository implements OrdersRepository {
   bool cancelled = false;
+  bool paginated = false;
 
   SalesOrder get _order => const SalesOrder(
     id: 'order-001',
@@ -134,6 +240,24 @@ class _FakeOrdersRepository implements OrdersRepository {
     ],
   );
 
+  SalesOrder get _secondOrder => SalesOrder(
+    id: 'order-002',
+    customerId: 'customer-002',
+    orderNumber: 'SO-2026-00185',
+    currency: _order.currency,
+    orderStatus: _order.orderStatus,
+    fulfillmentStatus: _order.fulfillmentStatus,
+    invoicingStatus: _order.invoicingStatus,
+    paymentStatus: _order.paymentStatus,
+    invoicingPolicy: _order.invoicingPolicy,
+    version: _order.version,
+    subtotal: _order.subtotal,
+    taxTotal: _order.taxTotal,
+    total: _order.total,
+    lines: _order.lines,
+    approvals: _order.approvals,
+  );
+
   @override
   Future<ApiResult<PageResult<SalesOrder>>> list({
     int page = 1,
@@ -141,12 +265,17 @@ class _FakeOrdersRepository implements OrdersRepository {
     String? status,
     RequestContext? context,
   }) async {
+    final items = !paginated
+        ? [_order]
+        : page == 1
+        ? [_order]
+        : [_secondOrder];
     return ApiSuccess(
       PageResult<SalesOrder>(
         page: page,
         pageSize: pageSize,
-        total: 1,
-        items: [_order],
+        total: paginated ? 21 : 1,
+        items: items,
       ),
     );
   }
@@ -155,7 +284,9 @@ class _FakeOrdersRepository implements OrdersRepository {
   Future<ApiResult<SalesOrder>> get(
     String id, {
     RequestContext? context,
-  }) async => ApiSuccess(_order);
+  }) async => id == _order.id
+      ? ApiSuccess(_order)
+      : const ApiFailure(ResourceError('Sales order not found'));
 
   @override
   Future<ApiResult<SalesOrder>> create(

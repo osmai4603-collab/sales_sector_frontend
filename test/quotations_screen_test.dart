@@ -5,6 +5,9 @@ import 'package:sales_api/sales_api.dart';
 import 'package:sales_sector_frontend/application/features/quotations/quotations_controller.dart';
 import 'package:sales_sector_frontend/repositories/quotations_repository.dart';
 import 'package:sales_sector_frontend/core/themes/sales_core_theme.dart';
+import 'package:sales_sector_frontend/core/utils/currency_places.dart';
+import 'package:sales_sector_frontend/core/utils/decimal_money.dart';
+import 'package:sales_sector_frontend/ui/screens/pricing/pricing_draft_context.dart';
 import 'package:sales_sector_frontend/ui/screens/quotations/quotations_screen.dart';
 import 'package:sales_sector_frontend/ui/widgets/dirty_form_guard.dart';
 
@@ -28,11 +31,85 @@ void main() {
     expect(find.text('Expired'), findsWidgets);
   });
 
+  testWidgets('quotation list can navigate beyond the first page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_QuotationsTestApp(paginated: true));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Page 1 of 2 · Total 21'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('quotations-next-page')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Page 2 of 2 · Total 21'), findsOneWidget);
+    expect(find.text('QT-2026-00408'), findsWidgets);
+  });
+
+  testWidgets('prefills create dialog with navigation context', (tester) async {
+    final places = CurrencyPlaces.placesFor('KWD');
+    await tester.pumpWidget(
+      _QuotationsTestApp(
+        initialCustomerId: 'customer-1042',
+        initialDraft: PricingDraftContext(
+          customerId: 'customer-1042',
+          currency: 'KWD',
+          lines: [
+            PricingDraftLine(
+              productId: 'product-1',
+              sku: 'SKU-1',
+              name: 'Server Product',
+              quantity: DecimalMoney.parse('2', places: places),
+              unitPrice: DecimalMoney.parse('45000', places: places),
+              lineDiscountPct: DecimalMoney.zero(places: places),
+              taxRate: DecimalMoney.zero(places: places),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('customer-1042'), findsWidgets);
+    await tester.tap(find.text('New quotation'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.descendant(
+              of: dialog,
+              matching: find.byKey(
+                const ValueKey('quotation-create-customer-field'),
+              ),
+            ),
+          )
+          .controller!
+          .text,
+      'customer-1042',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.descendant(
+              of: dialog,
+              matching: find.byKey(
+                const ValueKey('quotation-create-currency-field'),
+              ),
+            ),
+          )
+          .controller!
+          .text,
+      'KWD',
+    );
+  });
+
   testWidgets('gates create and confirm by their separate permissions', (
     tester,
   ) async {
     await tester.pumpWidget(
       _QuotationsTestApp(
+        key: const ValueKey('quotation-create-enabled'),
         canCreateQuotation: true,
         canConfirmQuotation: false,
       ),
@@ -43,6 +120,7 @@ void main() {
 
     await tester.pumpWidget(
       _QuotationsTestApp(
+        key: const ValueKey('quotation-create-disabled'),
         canCreateQuotation: false,
         canConfirmQuotation: true,
       ),
@@ -65,10 +143,7 @@ void main() {
     await tester.enterText(issueDateField, '2026-02-31');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Invalid Gregorian date'),
-      findsOneWidget,
-    );
+    expect(find.text('Invalid Gregorian date'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -88,6 +163,10 @@ void main() {
 }
 
 class _FakeQuotationsRepository implements QuotationsRepository {
+  _FakeQuotationsRepository({this.paginated = false});
+
+  final bool paginated;
+
   Quotation _quotation({
     required String id,
     required String number,
@@ -128,17 +207,60 @@ class _FakeQuotationsRepository implements QuotationsRepository {
     String? customerId,
     RequestContext? context,
   }) async {
-    final items = [
-      _quotation(id: 'quotation-draft', number: 'QT-2026-00412', status: 'Draft'),
-      _quotation(id: 'quotation-confirmed', number: 'QT-2026-00409', status: 'Confirmed'),
-      _quotation(id: 'quotation-expired', number: 'QT-2026-00395', status: 'Expired'),
+    final allItems = [
+      _quotation(
+        id: 'quotation-draft',
+        number: 'QT-2026-00412',
+        status: 'Draft',
+      ),
+      _quotation(
+        id: 'quotation-confirmed',
+        number: 'QT-2026-00409',
+        status: 'Confirmed',
+      ),
+      _quotation(
+        id: 'quotation-expired',
+        number: 'QT-2026-00395',
+        status: 'Expired',
+      ),
     ];
-    return ApiSuccess(PageResult<Quotation>(
-      page: page,
-      pageSize: pageSize,
-      total: items.length,
-      items: items,
-    ));
+    if (paginated) {
+      return ApiSuccess(
+        PageResult<Quotation>(
+          page: page,
+          pageSize: pageSize,
+          total: 21,
+          items: [
+            page == 1
+                ? allItems.first
+                : _quotation(
+                    id: 'quotation-next',
+                    number: 'QT-2026-00408',
+                    status: 'Draft',
+                  ),
+          ],
+        ),
+      );
+    }
+    final normalizedStatus = status?.toLowerCase();
+    final normalizedQuery = query?.toLowerCase();
+    final items = allItems.where((quotation) {
+      return (normalizedStatus == null ||
+              quotation.status.toLowerCase() == normalizedStatus) &&
+          (normalizedQuery == null ||
+              quotation.quotationNumber.toLowerCase().contains(
+                normalizedQuery,
+              )) &&
+          (customerId == null || quotation.customerId == customerId);
+    }).toList();
+    return ApiSuccess(
+      PageResult<Quotation>(
+        page: page,
+        pageSize: pageSize,
+        total: items.length,
+        items: items,
+      ),
+    );
   }
 
   @override
@@ -147,12 +269,19 @@ class _FakeQuotationsRepository implements QuotationsRepository {
 
 class _QuotationsTestApp extends StatefulWidget {
   const _QuotationsTestApp({
+    super.key,
     this.canCreateQuotation = true,
     this.canConfirmQuotation = true,
+    this.paginated = false,
+    this.initialCustomerId,
+    this.initialDraft,
   });
 
   final bool canCreateQuotation;
   final bool canConfirmQuotation;
+  final bool paginated;
+  final String? initialCustomerId;
+  final PricingDraftContext? initialDraft;
 
   @override
   State<_QuotationsTestApp> createState() => _QuotationsTestAppState();
@@ -161,7 +290,7 @@ class _QuotationsTestApp extends StatefulWidget {
 class _QuotationsTestAppState extends State<_QuotationsTestApp> {
   final _guard = DirtyFormGuard();
   late final _controller = QuotationsController(
-    repository: _FakeQuotationsRepository(),
+    repository: _FakeQuotationsRepository(paginated: widget.paginated),
   );
   late final _router = GoRouter(
     initialLocation: '/quotations',
@@ -175,6 +304,8 @@ class _QuotationsTestAppState extends State<_QuotationsTestApp> {
             controller: _controller,
             canCreateQuotation: widget.canCreateQuotation,
             canConfirmQuotation: widget.canConfirmQuotation,
+            initialCustomerId: widget.initialCustomerId,
+            initialDraft: widget.initialDraft,
           ),
         ),
       ),

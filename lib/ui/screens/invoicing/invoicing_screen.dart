@@ -178,10 +178,25 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
   bool _ownsController = false;
   int _selectedIndex = 0;
   bool _isPosting = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _statusFilter;
+  int _pageSize = 20;
 
   bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
 
-  SalesInvoice get _invoice => _invoices[_selectedIndex];
+  bool get _hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty || (_statusFilter != null && _statusFilter!.isNotEmpty);
+
+  List<SalesInvoice> get _visibleInvoices {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return _invoices;
+    return _invoices
+        .where((invoice) => invoice.invoiceNumber.toLowerCase().contains(q))
+        .toList(growable: false);
+  }
+
+  SalesInvoice get _invoice => _visibleInvoices[_selectedIndex];
 
   @override
   void initState() {
@@ -194,12 +209,27 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
     }
     _invoices = List.of(widget.invoices ?? const []);
     if (widget.invoices == null) {
-      _controller!.load();
+      _loadFirstPage();
     }
+  }
+
+  void _loadFirstPage() {
+    _controller!.load(page: 1, pageSize: _pageSize, status: _statusFilter);
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _statusFilter = null;
+      _selectedIndex = 0;
+    });
+    if (widget.invoices == null) _loadFirstPage();
   }
 
   @override
   void dispose() {
+    _searchController.dispose();
     if (_ownsController) _controller?.close();
     super.dispose();
   }
@@ -544,131 +574,255 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
         bloc: _controller!,
         builder: (context, state) {
           if (state is PagedLoadingFirstPage<SalesInvoiceViewModel>) {
-            return const SafeArea(
-              child: Center(child: CircularProgressIndicator()),
-            );
+            return SafeArea(child: _buildShell(tokens, isWide, isLoading: true));
           }
-          if (state is PagedFailure<SalesInvoiceViewModel>) {
+          if (state is PagedFailure<SalesInvoiceViewModel> &&
+              state.previousData == null) {
             return SafeArea(
               child: Center(
-                child: SalesNoticeBanner(
-                  title: _isArabic
-                      ? 'تعذر تحميل الفواتير'
-                      : 'Unable to load invoices',
-                  message: _formatApiError(state.error),
-                  tone: SalesStatusTone.danger,
+                child: Padding(
+                  padding: EdgeInsets.all(tokens.spacing.medium),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SalesNoticeBanner(
+                        key: const ValueKey('invoices-error'),
+                        title: _isArabic
+                            ? 'تعذر تحميل الفواتير'
+                            : 'Unable to load invoices',
+                        message: _formatApiError(state.error),
+                        tone: SalesStatusTone.danger,
+                      ),
+                      SizedBox(height: tokens.spacing.small),
+                      OutlinedButton(
+                        onPressed: _loadFirstPage,
+                        child: Text(_isArabic ? 'إعادة المحاولة' : 'Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
           }
-          if (state is PagedEmpty<SalesInvoiceViewModel>) {
-            return SafeArea(
-              child: Center(
-                child: Text(
-                  _isArabic ? 'لا توجد فواتير.' : 'No invoices found',
-                ),
-              ),
-            );
+          final items = switch (state) {
+            PagedSuccess<SalesInvoiceViewModel>(:final items) => items,
+            PagedLoadingNextPage<SalesInvoiceViewModel>(:final items) => items,
+            PagedRefreshing<SalesInvoiceViewModel>(:final items) => items,
+            PagedFailure<SalesInvoiceViewModel>(:final previousData) =>
+              previousData?.items ?? const <SalesInvoiceViewModel>[],
+            _ => const <SalesInvoiceViewModel>[],
+          };
+          final pageInfo = switch (state) {
+            PagedSuccess<SalesInvoiceViewModel>() => (
+              page: state.page,
+              pageSize: state.pageSize,
+              total: state.total,
+            ),
+            PagedLoadingNextPage<SalesInvoiceViewModel>() => (
+              page: state.page,
+              pageSize: state.pageSize,
+              total: state.total,
+            ),
+            PagedRefreshing<SalesInvoiceViewModel>() => (
+              page: state.page,
+              pageSize: state.pageSize,
+              total: state.total,
+            ),
+            PagedFailure<SalesInvoiceViewModel>(:final previousData) =>
+              previousData == null
+                  ? null
+                  : (
+                      page: previousData.page,
+                      pageSize: previousData.pageSize,
+                      total: previousData.total,
+                    ),
+            _ => null,
+          };
+          _invoices = items.map(_fromViewModel).toList(growable: false);
+          if (_selectedIndex >= _visibleInvoices.length) {
+            _selectedIndex = _visibleInvoices.isEmpty ? 0 : _visibleInvoices.length - 1;
           }
-          if (state is PagedSuccess<SalesInvoiceViewModel>) {
-            _invoices = state.items.map(_fromViewModel).toList(growable: false);
-            if (_selectedIndex >= _invoices.length) {
-              _selectedIndex = _invoices.isEmpty ? 0 : _invoices.length - 1;
-            }
-          }
-          if (_invoices.isEmpty) {
-            return SafeArea(
-              child: Center(
-                child: Text(
-                  _isArabic ? 'لا توجد فواتير.' : 'No invoices found',
-                ),
-              ),
-            );
-          }
-          return _buildInvoiceContent(tokens, isWide);
+          return SafeArea(
+            child: _buildShell(
+              tokens,
+              isWide,
+              state: state,
+              pageInfo: pageInfo,
+              isLoadingNext: state is PagedLoadingNextPage<SalesInvoiceViewModel>,
+              loadError: state is PagedFailure<SalesInvoiceViewModel>
+                  ? _formatApiError(state.error)
+                  : null,
+            ),
+          );
         },
       );
     }
     if (_invoices.isEmpty) {
       return SafeArea(
-        child: Center(
-          child: Text(_isArabic ? 'لا توجد فواتير.' : 'No invoices found'),
-        ),
+        child: _buildShell(tokens, isWide),
       );
     }
-    return _buildInvoiceContent(tokens, isWide);
+    return SafeArea(child: _buildShell(tokens, isWide));
   }
 
-  Widget _buildInvoiceContent(SalesThemeTokens tokens, bool isWide) {
-    return SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: SalesLayout.maxContentWidth,
-          ),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(tokens.spacing.medium),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _PageHeading(isArabic: _isArabic, onNewDraft: _newDraft),
-                SizedBox(height: tokens.spacing.medium),
+  Widget _buildShell(
+    SalesThemeTokens tokens,
+    bool isWide, {
+    PagedState<SalesInvoiceViewModel>? state,
+    ({int page, int pageSize, int total})? pageInfo,
+    bool isLoading = false,
+    bool isLoadingNext = false,
+    String? loadError,
+  }) {
+    final visible = _visibleInvoices;
+    final selected = visible.isEmpty ? null : visible[_selectedIndex.clamp(0, visible.length - 1)];
+    final isArabic = _isArabic;
+    final hasActive = _hasActiveFilters;
+    final isEmpty = !isLoading && _invoices.isEmpty && !hasActive;
+    final noResults = !isLoading && visible.isEmpty && hasActive;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: SalesLayout.maxContentWidth),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(tokens.spacing.medium),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PageHeading(isArabic: isArabic, onNewDraft: _newDraft),
+              SizedBox(height: tokens.spacing.medium),
+              _InvoiceFiltersBar(
+                searchController: _searchController,
+                searchQuery: _searchQuery,
+                statusFilter: _statusFilter,
+                pageSize: _pageSize,
+                isArabic: isArabic,
+                onSearchChanged: (value) => setState(() {
+                  _searchQuery = value;
+                  _selectedIndex = 0;
+                }),
+                onStatusChanged: (value) {
+                  setState(() {
+                    _statusFilter = value;
+                    _selectedIndex = 0;
+                  });
+                  if (widget.invoices == null) _loadFirstPage();
+                },
+                onPageSizeChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _pageSize = value;
+                    _selectedIndex = 0;
+                  });
+                  if (widget.invoices == null) _loadFirstPage();
+                },
+                onReset: _resetFilters,
+              ),
+              SizedBox(height: tokens.spacing.medium),
+              if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator(key: ValueKey('invoices-loading'))),
+                )
+              else if (isEmpty)
+                SalesNoticeBanner(
+                  key: const ValueKey('invoices-empty'),
+                  title: isArabic ? 'لا توجد فواتير بعد' : 'No invoices yet',
+                  message: isArabic
+                      ? 'ستظهر الفواتير هنا عند إنشائها.'
+                      : 'Invoices will appear here once they are created.',
+                  tone: SalesStatusTone.info,
+                )
+              else if (noResults)
+                SalesNoticeBanner(
+                  key: const ValueKey('invoices-no-results'),
+                  title: isArabic ? 'لا توجد نتائج مطابقة' : 'No matching invoices',
+                  message: isArabic
+                      ? 'لا توجد فواتير تطابق البحث أو عوامل التصفية الحالية. البحث النصي يطابق رقم الفاتورة في الصفحة الحالية فقط.'
+                      : 'No invoices match the current search/filters. Text search matches invoice number on the current page only.',
+                  tone: SalesStatusTone.warning,
+                  action: TextButton(
+                    key: const ValueKey('invoices-reset-filters'),
+                    onPressed: _resetFilters,
+                    child: Text(isArabic ? 'إعادة تعيين عوامل التصفية' : 'Reset filters'),
+                  ),
+                )
+              else ...[
+                if (loadError != null)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: tokens.spacing.small),
+                    child: SalesNoticeBanner(
+                      key: const ValueKey('invoices-page-error'),
+                      title: isArabic ? 'تعذر تحديث القائمة' : 'Could not refresh list',
+                      message: loadError,
+                      tone: SalesStatusTone.danger,
+                    ),
+                  ),
                 _InvoiceList(
-                  invoices: _invoices,
-                  selectedIndex: _selectedIndex,
-                  isArabic: _isArabic,
+                  invoices: visible,
+                  selectedIndex: _selectedIndex.clamp(0, visible.isEmpty ? 0 : visible.length - 1),
+                  isArabic: isArabic,
                   onSelect: (index) => setState(() => _selectedIndex = index),
                 ),
-                SizedBox(height: tokens.spacing.medium),
-                _InvoiceHeader(invoice: _invoice, isArabic: _isArabic),
-                SizedBox(height: tokens.spacing.medium),
-                if (isWide)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 7,
-                        child: _InvoiceDetails(
-                          invoice: _invoice,
-                          isArabic: _isArabic,
-                        ),
-                      ),
-                      SizedBox(width: tokens.spacing.medium),
-                      Expanded(
-                        flex: 4,
-                        child: _InvoiceActions(
-                          invoice: _invoice,
-                          currentUserId: widget.currentUserId,
-                          isArabic: _isArabic,
-                          isPosting: _isPosting,
-                          onApprove: _approveAndPost,
-                          onCreditNote: () =>
-                              _issueNote(AdjustmentNoteType.creditNote),
-                          onDebitNote: () =>
-                              _issueNote(AdjustmentNoteType.debitNote),
-                        ),
-                      ),
-                    ],
-                  )
-                else ...[
-                  _InvoiceDetails(invoice: _invoice, isArabic: _isArabic),
-                  SizedBox(height: tokens.spacing.medium),
-                  _InvoiceActions(
-                    invoice: _invoice,
-                    currentUserId: widget.currentUserId,
-                    isArabic: _isArabic,
-                    isPosting: _isPosting,
-                    onApprove: _approveAndPost,
-                    onCreditNote: () =>
-                        _issueNote(AdjustmentNoteType.creditNote),
-                    onDebitNote: () => _issueNote(AdjustmentNoteType.debitNote),
+                if (widget.invoices == null && pageInfo != null) ...[
+                  SizedBox(height: tokens.spacing.small),
+                  _PaginationBar(
+                    keyPrefix: 'invoices',
+                    page: pageInfo.page,
+                    pageSize: pageInfo.pageSize,
+                    total: pageInfo.total,
+                    isArabic: isArabic,
+                    isLoading: isLoadingNext,
+                    onPrevious: _controller?.loadPreviousPage,
+                    onNext: _controller?.loadNextPage,
                   ),
                 ],
                 SizedBox(height: tokens.spacing.medium),
-                _InvoiceLinks(isArabic: _isArabic),
+                if (selected != null) ...[
+                  _InvoiceHeader(invoice: selected, isArabic: isArabic),
+                  SizedBox(height: tokens.spacing.medium),
+                  if (isWide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 7,
+                          child: _InvoiceDetails(invoice: selected, isArabic: isArabic),
+                        ),
+                        SizedBox(width: tokens.spacing.medium),
+                        Expanded(
+                          flex: 4,
+                          child: _InvoiceActions(
+                            invoice: selected,
+                            currentUserId: widget.currentUserId,
+                            isArabic: isArabic,
+                            isPosting: _isPosting,
+                            onApprove: _approveAndPost,
+                            onCreditNote: () => _issueNote(AdjustmentNoteType.creditNote),
+                            onDebitNote: () => _issueNote(AdjustmentNoteType.debitNote),
+                          ),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    _InvoiceDetails(invoice: selected, isArabic: isArabic),
+                    SizedBox(height: tokens.spacing.medium),
+                    _InvoiceActions(
+                      invoice: selected,
+                      currentUserId: widget.currentUserId,
+                      isArabic: isArabic,
+                      isPosting: _isPosting,
+                      onApprove: _approveAndPost,
+                      onCreditNote: () => _issueNote(AdjustmentNoteType.creditNote),
+                      onDebitNote: () => _issueNote(AdjustmentNoteType.debitNote),
+                    ),
+                  ],
+                ],
               ],
-            ),
+              SizedBox(height: tokens.spacing.medium),
+              _InvoiceLinks(isArabic: isArabic),
+            ],
           ),
         ),
       ),
@@ -1136,6 +1290,171 @@ class _InvoiceActions extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _InvoiceFiltersBar extends StatelessWidget {
+  const _InvoiceFiltersBar({
+    required this.searchController,
+    required this.searchQuery,
+    required this.statusFilter,
+    required this.pageSize,
+    required this.isArabic,
+    required this.onSearchChanged,
+    required this.onStatusChanged,
+    required this.onPageSizeChanged,
+    required this.onReset,
+  });
+
+  final TextEditingController searchController;
+  final String searchQuery;
+  final String? statusFilter;
+  final int pageSize;
+  final bool isArabic;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String?> onStatusChanged;
+  final ValueChanged<int?> onPageSizeChanged;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SalesThemeTokens.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: EdgeInsets.all(tokens.spacing.smallMedium),
+        child: Wrap(
+          spacing: tokens.spacing.small,
+          runSpacing: tokens.spacing.small,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 280,
+              child: TextField(
+                key: const ValueKey('invoices-search'),
+                controller: searchController,
+                onChanged: onSearchChanged,
+                decoration: InputDecoration(
+                  labelText: isArabic ? 'بحث برقم الفاتورة' : 'Search invoice number',
+                  helperText: isArabic
+                      ? 'يطابق الصفحة الحالية فقط (واجهة القائمة لا تدعم بحث الخادم).'
+                      : 'Matches current page only (list API has no server search).',
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 380,
+              child: DropdownButtonFormField<String?>(
+                key: const ValueKey('invoices-status-filter'),
+                initialValue: statusFilter,
+                isDense: true,
+                decoration: InputDecoration(
+                  labelText: isArabic ? 'الحالة' : 'Status',
+                  isDense: true,
+                ),
+                items: [
+                  DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(isArabic ? 'كل الحالات' : 'All statuses'),
+                  ),
+                  DropdownMenuItem<String?>(
+                    value: 'DRAFT',
+                    child: Text(isArabic ? 'مسودة' : 'Draft'),
+                  ),
+                  DropdownMenuItem<String?>(
+                    value: 'COMMERCIAL_POSTED',
+                    child: Text(isArabic ? 'مُرحّل تجاريًا' : 'Commercial posted'),
+                  ),
+                ],
+                onChanged: onStatusChanged,
+              ),
+            ),
+            SizedBox(
+              width: 140,
+              child: DropdownButtonFormField<int>(
+                key: const ValueKey('invoices-page-size'),
+                initialValue: pageSize,
+                isDense: true,
+                decoration: InputDecoration(
+                  labelText: isArabic ? 'حجم الصفحة' : 'Page size',
+                  isDense: true,
+                ),
+                items: const [10, 20, 50]
+                    .map((v) => DropdownMenuItem<int>(value: v, child: Text('$v')))
+                    .toList(),
+                onChanged: onPageSizeChanged,
+              ),
+            ),
+            TextButton.icon(
+              key: const ValueKey('invoices-reset-filters'),
+              onPressed: onReset,
+              icon: const Icon(Icons.filter_alt_off_outlined),
+              label: Text(isArabic ? 'إعادة تعيين' : 'Reset filters'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.keyPrefix,
+    required this.page,
+    required this.pageSize,
+    required this.total,
+    required this.isArabic,
+    required this.isLoading,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final String keyPrefix;
+  final int page;
+  final int pageSize;
+  final int total;
+  final bool isArabic;
+  final bool isLoading;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalPages = total == 0 ? 1 : ((total - 1) ~/ pageSize) + 1;
+    final canPrev = page > 1 && !isLoading;
+    final canNext = page < totalPages && !isLoading;
+    final label = isArabic
+        ? 'صفحة $page من $totalPages · الإجمالي $total'
+        : 'Page $page of $totalPages · Total $total';
+    return Row(
+      children: [
+        OutlinedButton(
+          key: ValueKey('$keyPrefix-prev-page'),
+          onPressed: canPrev ? onPrevious : null,
+          child: Text(isArabic ? 'السابق' : 'Previous'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          key: ValueKey('$keyPrefix-next-page'),
+          onPressed: canNext ? onNext : null,
+          child: Text(isArabic ? 'التالي' : 'Next'),
+        ),
+        const SizedBox(width: 12),
+        if (isLoading)
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        if (isLoading) const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            key: ValueKey('$keyPrefix-page-indicator'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
     );
   }
 }

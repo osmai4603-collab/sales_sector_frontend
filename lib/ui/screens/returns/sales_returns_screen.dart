@@ -63,8 +63,15 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
   bool _commandInProgress = false;
   String? _actionFeedback;
   bool _actionSucceeded = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _statusFilter;
+  int _pageSize = 20;
 
   bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
+
+  bool get _hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty || (_statusFilter != null && _statusFilter!.isNotEmpty);
 
   @override
   void initState() {
@@ -77,14 +84,29 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
             ? sl<ReturnsController>()
             : ReturnsController(repository: _PreviewReturnsRepository()));
     if (widget.returnRecord == null) {
-      _controller.load();
+      _controller.load(page: 1, pageSize: _pageSize, status: _statusFilter);
     }
   }
 
   @override
   void dispose() {
+    _searchController.dispose();
     if (_ownsController) _controller.close();
     super.dispose();
+  }
+
+  void _loadFirstPage() {
+    _controller.load(page: 1, pageSize: _pageSize, status: _statusFilter);
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _statusFilter = null;
+      _selectedId = null;
+    });
+    _loadFirstPage();
   }
 
   String _formatApiError(ApiError error) {
@@ -307,17 +329,42 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
     return BlocBuilder<ReturnsController, PagedState<SalesReturnViewModel>>(
       bloc: _controller,
       builder: (context, state) {
-        final items = state is PagedSuccess<SalesReturnViewModel>
-            ? state.items
-            : const <SalesReturnViewModel>[];
-        if (_selectedId == null && items.isNotEmpty) {
-          _selectedId = items.first.id;
+        final items = switch (state) {
+          PagedSuccess<SalesReturnViewModel>(:final items) => items,
+          PagedLoadingNextPage<SalesReturnViewModel>(:final items) => items,
+          PagedRefreshing<SalesReturnViewModel>(:final items) => items,
+          PagedFailure<SalesReturnViewModel>(:final previousData) =>
+            previousData?.items ?? const <SalesReturnViewModel>[],
+          _ => const <SalesReturnViewModel>[],
+        };
+        final q = _searchQuery.trim().toLowerCase();
+        final visible = q.isEmpty
+            ? items
+            : items
+                .where((item) {
+                  final number = (item.returnNumber ?? item.id).toLowerCase();
+                  final invoice = (item.originalInvoiceId ?? '').toLowerCase();
+                  return number.contains(q) || invoice.contains(q);
+                })
+                .toList(growable: false);
+        if (_selectedId == null && visible.isNotEmpty) {
+          _selectedId = visible.first.id;
+        }
+        if (_selectedId != null && !visible.any((e) => e.id == _selectedId)) {
+          _selectedId = visible.isEmpty ? null : visible.first.id;
         }
         SalesReturnViewModel? selected;
-        for (final item in items) {
+        for (final item in visible) {
           if (item.id == _selectedId) selected = item;
         }
-        selected ??= items.isEmpty ? null : items.first;
+        selected ??= visible.isEmpty ? null : visible.first;
+        final pageInfo = switch (state) {
+          PagedSuccess<SalesReturnViewModel>() => (page: state.page, pageSize: state.pageSize, total: state.total),
+          PagedLoadingNextPage<SalesReturnViewModel>() => (page: state.page, pageSize: state.pageSize, total: state.total),
+          PagedRefreshing<SalesReturnViewModel>() => (page: state.page, pageSize: state.pageSize, total: state.total),
+          PagedFailure<SalesReturnViewModel>(:final previousData) => previousData == null ? null : (page: previousData.page, pageSize: previousData.pageSize, total: previousData.total),
+          _ => null,
+        };
 
         SalesReturnRecord? record;
         if (selected != null) record = _fromViewModel(selected);
@@ -358,12 +405,39 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
                     ],
                   ),
                   SizedBox(height: tokens.spacing.medium),
+                  _ReturnsFiltersBar(
+                    searchController: _searchController,
+                    statusFilter: _statusFilter,
+                    pageSize: _pageSize,
+                    isArabic: _isArabic,
+                    onSearchChanged: (value) => setState(() {
+                      _searchQuery = value;
+                      _selectedId = null;
+                    }),
+                    onStatusChanged: (value) {
+                      setState(() {
+                        _statusFilter = value;
+                        _selectedId = null;
+                      });
+                      _loadFirstPage();
+                    },
+                    onPageSizeChanged: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _pageSize = value;
+                        _selectedId = null;
+                      });
+                      _loadFirstPage();
+                    },
+                    onReset: _resetFilters,
+                  ),
+                  SizedBox(height: tokens.spacing.medium),
                   if (state is PagedLoadingFirstPage<SalesReturnViewModel>)
                     const Center(
                       key: ValueKey('returns-loading'),
                       child: CircularProgressIndicator(),
                     )
-                  else if (state is PagedFailure<SalesReturnViewModel>)
+                  else if (state is PagedFailure<SalesReturnViewModel> && state.previousData == null)
                     SalesNoticeBanner(
                       key: const ValueKey('returns-error'),
                       title: _isArabic
@@ -372,16 +446,66 @@ class _SalesReturnsScreenState extends State<SalesReturnsScreen> {
                       message: _formatApiError(state.error),
                       tone: SalesStatusTone.danger,
                     )
-                  else if (state is PagedEmpty<SalesReturnViewModel>)
+                  else if (state is PagedEmpty<SalesReturnViewModel> && !_hasActiveFilters)
                     _EmptyState(isArabic: _isArabic)
+                  else if (items.isEmpty && _hasActiveFilters)
+                    SalesNoticeBanner(
+                      key: const ValueKey('returns-no-results'),
+                      title: _isArabic ? 'لا توجد نتائج مطابقة' : 'No matching returns',
+                      message: _isArabic
+                          ? 'لا توجد مرتجعات تطابق عوامل التصفية الحالية. البحث النصي يطابق الصفحة الحالية فقط.'
+                          : 'No returns match current filters. Text search matches the current page only.',
+                      tone: SalesStatusTone.warning,
+                      action: TextButton(
+                        key: const ValueKey('returns-reset-filters'),
+                        onPressed: _resetFilters,
+                        child: Text(_isArabic ? 'إعادة تعيين عوامل التصفية' : 'Reset filters'),
+                      ),
+                    )
+                  else if (visible.isEmpty && _hasActiveFilters)
+                    SalesNoticeBanner(
+                      key: const ValueKey('returns-no-results'),
+                      title: _isArabic ? 'لا توجد نتائج مطابقة' : 'No matching returns',
+                      message: _isArabic
+                          ? 'لا توجد مرتجعات تطابق البحث في الصفحة الحالية. جرّب تغيير البحث أو إعادة تعيين عوامل التصفية.'
+                          : 'No returns match the search on the current page. Try changing search or reset filters.',
+                      tone: SalesStatusTone.warning,
+                      action: TextButton(
+                        key: const ValueKey('returns-reset-filters'),
+                        onPressed: _resetFilters,
+                        child: Text(_isArabic ? 'إعادة تعيين عوامل التصفية' : 'Reset filters'),
+                      ),
+                    )
                   else ...[
-                    if (items.isNotEmpty)
+                    if (state is PagedFailure<SalesReturnViewModel>)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: tokens.spacing.small),
+                        child: SalesNoticeBanner(
+                          key: const ValueKey('returns-page-error'),
+                          title: _isArabic ? 'تعذر تحديث القائمة' : 'Could not refresh list',
+                          message: _formatApiError(state.error),
+                          tone: SalesStatusTone.danger,
+                        ),
+                      ),
+                    if (visible.isNotEmpty)
                       _ReturnList(
-                        items: items,
+                        items: visible,
                         selectedId: _selectedId,
                         isArabic: _isArabic,
                         onSelected: _selectReturn,
                       ),
+                    if (pageInfo != null) ...[
+                      SizedBox(height: tokens.spacing.small),
+                      _ReturnsPaginationBar(
+                        page: pageInfo.page,
+                        pageSize: pageInfo.pageSize,
+                        total: pageInfo.total,
+                        isArabic: _isArabic,
+                        isLoading: state is PagedLoadingNextPage<SalesReturnViewModel>,
+                        onPrevious: _controller.loadPreviousPage,
+                        onNext: _controller.loadNextPage,
+                      ),
+                    ],
                     SizedBox(height: tokens.spacing.medium),
                     if (_controller.detailState
                         is AsyncLoading<SalesReturnViewModel>)
@@ -561,6 +685,146 @@ class _EmptyState extends StatelessWidget {
       child: Text(isArabic ? 'لا توجد مرتجعات.' : 'No sales returns found'),
     ),
   );
+}
+
+class _ReturnsFiltersBar extends StatelessWidget {
+  const _ReturnsFiltersBar({
+    required this.searchController,
+    required this.statusFilter,
+    required this.pageSize,
+    required this.isArabic,
+    required this.onSearchChanged,
+    required this.onStatusChanged,
+    required this.onPageSizeChanged,
+    required this.onReset,
+  });
+
+  final TextEditingController searchController;
+  final String? statusFilter;
+  final int pageSize;
+  final bool isArabic;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String?> onStatusChanged;
+  final ValueChanged<int?> onPageSizeChanged;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SalesThemeTokens.of(context);
+    return Wrap(
+      spacing: tokens.spacing.small,
+      runSpacing: tokens.spacing.small,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: 280,
+          child: TextField(
+            key: const ValueKey('returns-search'),
+            controller: searchController,
+            onChanged: onSearchChanged,
+            decoration: InputDecoration(
+              labelText: isArabic ? 'بحث (رقم المرتجع/الفاتورة)' : 'Search (return/invoice)',
+              helperText: isArabic
+                  ? 'يطابق الصفحة الحالية فقط (واجهة القائمة لا تدعم بحث الخادم).'
+                  : 'Matches current page only (list API has no server search).',
+              prefixIcon: const Icon(Icons.search),
+              isDense: true,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 380,
+          child: DropdownButtonFormField<String?>(
+            key: const ValueKey('returns-status-filter'),
+            initialValue: statusFilter,
+            isDense: true,
+            decoration: InputDecoration(labelText: isArabic ? 'الحالة' : 'Status', isDense: true),
+            items: [
+              DropdownMenuItem<String?>(value: null, child: Text(isArabic ? 'كل الحالات' : 'All statuses')),
+              DropdownMenuItem<String?>(value: 'REQUESTED', child: Text(isArabic ? 'مطلوب' : 'Requested')),
+              DropdownMenuItem<String?>(value: 'APPROVED', child: Text(isArabic ? 'معتمد' : 'Approved')),
+              DropdownMenuItem<String?>(value: 'INSPECTED', child: Text(isArabic ? 'تم الفحص' : 'Inspected')),
+              DropdownMenuItem<String?>(value: 'COMPLETED', child: Text(isArabic ? 'مكتمل' : 'Completed')),
+              DropdownMenuItem<String?>(value: 'REJECTED', child: Text(isArabic ? 'مرفوض' : 'Rejected')),
+            ],
+            onChanged: onStatusChanged,
+          ),
+        ),
+        SizedBox(
+          width: 140,
+          child: DropdownButtonFormField<int>(
+            key: const ValueKey('returns-page-size'),
+            initialValue: pageSize,
+            isDense: true,
+            decoration: InputDecoration(labelText: isArabic ? 'حجم الصفحة' : 'Page size', isDense: true),
+            items: const [10, 20, 50]
+                .map((v) => DropdownMenuItem<int>(value: v, child: Text('$v')))
+                .toList(),
+            onChanged: onPageSizeChanged,
+          ),
+        ),
+        TextButton.icon(
+          key: const ValueKey('returns-reset-filters'),
+          onPressed: onReset,
+          icon: const Icon(Icons.filter_alt_off_outlined),
+          label: Text(isArabic ? 'إعادة تعيين' : 'Reset filters'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReturnsPaginationBar extends StatelessWidget {
+  const _ReturnsPaginationBar({
+    required this.page,
+    required this.pageSize,
+    required this.total,
+    required this.isArabic,
+    required this.isLoading,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final int pageSize;
+  final int total;
+  final bool isArabic;
+  final bool isLoading;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalPages = total == 0 ? 1 : ((total - 1) ~/ pageSize) + 1;
+    final canPrev = page > 1 && !isLoading;
+    final canNext = page < totalPages && !isLoading;
+    return Row(
+      children: [
+        OutlinedButton(
+          key: const ValueKey('returns-prev-page'),
+          onPressed: canPrev ? onPrevious : null,
+          child: Text(isArabic ? 'السابق' : 'Previous'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          key: const ValueKey('returns-next-page'),
+          onPressed: canNext ? onNext : null,
+          child: Text(isArabic ? 'التالي' : 'Next'),
+        ),
+        const SizedBox(width: 12),
+        if (isLoading)
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        if (isLoading) const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            isArabic ? 'صفحة $page من $totalPages · الإجمالي $total' : 'Page $page of $totalPages · Total $total',
+            key: const ValueKey('returns-page-indicator'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ReturnList extends StatelessWidget {

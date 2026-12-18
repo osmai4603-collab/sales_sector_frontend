@@ -20,7 +20,7 @@
 | `XCON` / `NFR` | `XCON-001`..`XCON-010` / `NFR-001`..`NFR-005` | [06-nfr-priorities-and-gaps.md](06-nfr-priorities-and-gaps.md) | 10 / 5 |
 | `GAP` / `DEC` | `GAP-001`..`GAP-015` / `DEC-001`..`DEC-007` | [06-nfr-priorities-and-gaps.md](06-nfr-priorities-and-gaps.md) | 15 / 7 |
 | `REL` | `REL-001`..`REL-004` | [06-nfr-priorities-and-gaps.md](06-nfr-priorities-and-gaps.md) | 4 |
-| `UIR` / `EVD` / `AC` | `UIR-001`..`UIR-032` / `EVD-001`..`EVD-019` / `AC-001`..`AC-027` | هذا الملف (الأقسام 0.2، 0.3، 0.4 أدناه) | 32 / 19 / 27 |
+| `UIR` / `EVD` / `AC` | `UIR-001`..`UIR-033` / `EVD-001`..`EVD-019` / `AC-001`..`AC-028` | هذا الملف (الأقسام 0.2، 0.3، 0.4 أدناه) | 33 / 19 / 28 |
 
 ---
 
@@ -55,6 +55,7 @@
 | `UIR-025` | عندما يملك المستخدم `sales.read`، تعرض الواجهة ملخص المبيعات لفترة `from`..`to` بصيغة `YYYY-MM-DD` مع التحقق من `from <= to`. | `ACT-001`..`ACT-005` / `sales.read` | Functional | `NEED-010`/`VAL-010`/`WF-010` | `SCR-010` / Sales Summary | `OPR-031`/`CTR-028`, `NFR-005` | `EVD-015` | `AC-023` | Must | `REL-001` | **Ready** |
 | `UIR-026` | عندما يملك المستخدم `sales.read`، تعرض الواجهة متأخرات التسليم والفوترة مع توضيح طبيعة الإسقاط غير المتزامن. | `ACT-001`..`ACT-005` / `sales.read` | Functional | `NEED-010`/`VAL-010`/`WF-010` | `SCR-010` / Backlog | `OPR-032`/`CTR-029`, `NFR-005` | `EVD-015` | `AC-024` | Must | `REL-001` | **Ready** |
 | `UIR-027` | عندما يملك المستخدم `sales.read`، تعرض الواجهة تقرير أعمار الديون التجارية مرقماً (`page`, `page_size <= 200`). | `ACT-001`..`ACT-005` / `sales.read` | Functional | `NEED-010`/`VAL-010`/`WF-010` | `SCR-010` / Aging | `OPR-033`/`CTR-030`, `NFR-003` | `EVD-015` | `AC-025` | Must | `REL-001` | **Ready** |
+| `UIR-033` | تعرض شاشة التقارير وقت إكمال آخر استجابة ناجحة من أي endpoint تقرير، وتحتفظ به عند فشل تحديث لاحق؛ لا تخلطه بوقت توليد الإسقاط. | `ACT-001`..`ACT-005` / `sales.read` | Data Freshness | `NEED-010`/`WF-010` | `SCR-010` / Last successful fetch | `NFR-005` | `EVD-015` | `AC-028` | Should | `REL-001` | **Ready** |
 | `UIR-028` | عندما يملك المستخدم `sales.create`، تتيح الواجهة تقديم طلب إرجاع مرتبط بفاتورة أو تسليم مع سبب وكمية ضمن المتاح. | `ACT-001`, `ACT-002` / `sales.create` | Functional | `NEED-009`/`VAL-009`/`WF-009` | `SCR-011` / Request | `OPR-026`/`CTR-023`, `STA-014` | `EVD-014` | `AC-026` | Should | `REL-003` | **Conditional** |
 | `UIR-029` | عندما يملك `ACT-002` صلاحية `sales.approve`، تتيح الواجهة اعتماد طلب إرجاع في حالة `Requested`. | `ACT-002` / `sales.approve` | Functional | `NEED-009`/`VAL-009`/`WF-009` | `SCR-011` / Approve | `OPR-027`/`CTR-024`, `STA-015` | `EVD-014` | `AC-026` | Should | `REL-003` | **Conditional** |
 | `UIR-030` | عندما يملك `ACT-002` صلاحية `sales.modify`، تتيح الواجهة تسجيل فحص طلب إرجاع في حالة `Approved`. | `ACT-002` / `sales.modify` | Functional | `NEED-009`/`VAL-009`/`WF-009` | `SCR-011` / Inspect | `OPR-028`/`CTR-025`, `STA-016` | `EVD-014` | `AC-026` | Should | `REL-003` | **Conditional** |
@@ -120,6 +121,7 @@
 | `AC-025` | `UIR-027` | مستخدم يملك `sales.read` | يتصفح أعمار الديون بـ `page=1&page_size=50` | تعرض الواجهة السجلات المرقمة وتدعم الانتقال بين الصفحات | Positive / Pagination | `EVD-015` | Ready |
 | `AC-026` | `UIR-028`..`UIR-030` | فاتورة/تسليم مؤهل للإرجاع | يمر الإرجاع بـ Request → Approve → Inspect | تنتقل الحالات بالترتيب وتُرفض أي قفزة غير قانونية بـ `409` | State Machine | `EVD-014` | Conditional |
 | `AC-027` | `UIR-031`, `UIR-032` | إرجاع بحالة `Inspected` | يكمل `ACT-002` الإرجاع؛ أو يحاول الرفض | عند الإكمال تتحول الحالة إلى `Completed`؛ وزر الرفض يظل معطلاً حتى حسم `GAP-008` | Positive / Blocked | `EVD-014`, `GAP-008` | Conditional / Blocked |
+| `AC-028` | `UIR-033` | شاشة التقارير بعد نجاح واحد على الأقل، أو قبل أول نجاح | ينجح طلب تقرير ثم يفشل تحديث لاحق؛ أو لا ينجح أي طلب بعد | تعرض الواجهة وقت استجابة العميل للنجاح الأخير، وتحتفظ به بعد الفشل؛ تعرض حالة «لم ينجح أي جلب بعد» قبل أول نجاح؛ النص موطّن بالعربية والإنجليزية | Freshness / Failure | `EVD-015` | Ready |
 
 ---
 
@@ -137,14 +139,14 @@
 | `NEED-007` (`VAL-007`) | `CAP-007` | `WF-007` | `SCR-008` | `UIR-017`..`UIR-020` | `OPR-018`..`021` / `CTR-015`..`018` | `EVD-012`, `EVD-016` | `AC-018`..`AC-020` | Must/Should / `REL-002` |
 | `NEED-008` (`VAL-008`) | `CAP-008` | `WF-008` | `SCR-009` | `UIR-021`..`UIR-024` | `OPR-022`..`025` / `CTR-019`..`022` | `EVD-013` | `AC-021`, `AC-022` | Must/Should / `REL-003` |
 | `NEED-009` (`VAL-009`) | `CAP-009` | `WF-009` | `SCR-011` | `UIR-028`..`UIR-032` | `OPR-026`..`030` / `CTR-023`..`027` | `EVD-014` | `AC-026`, `AC-027` | Should / `REL-003` |
-| `NEED-010` (`VAL-010`) | `CAP-010` | `WF-010` | `SCR-010` | `UIR-025`..`UIR-027` | `OPR-031`..`033` / `CTR-028`..`030` | `EVD-015` | `AC-023`..`AC-025` | Must / `REL-001` |
+| `NEED-010` (`VAL-010`) | `CAP-010` | `WF-010` | `SCR-010` | `UIR-025`..`UIR-027`, `UIR-033` | `OPR-031`..`033` / `CTR-028`..`030` | `EVD-015` | `AC-023`..`AC-025`, `AC-028` | Must/Should / `REL-001` |
 
 ### Bidirectional Reconciliation Summary
 
 - **Unmapped UI-relevant operations:** None (جميع `OPR-004`..`OPR-033` مربوطة؛ و`OPR-001`..`OPR-003`, `OPR-034`..`OPR-038` مصنفة صراحة كـ System-to-system / Internal / Not user-facing).
 - **Requirements without needs/workflows or policy:** None.
 - **Screens without workflows/rationale:** None (`SCR-001` مربوط بـ Cross-cutting Security/Session).
-- **Acceptance criteria without requirements:** None (`AC-001`..`AC-027` مربوطة كلها).
+- **Acceptance criteria without requirements:** None (`AC-001`..`AC-028` مربوطة كلها).
 - **Dangling / duplicate / orphan IDs:** None.
 - **Reconciliation result:** **Pass (with Unvalidated product needs & documented backend gaps)**.
 

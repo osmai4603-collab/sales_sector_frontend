@@ -12,6 +12,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/reports/reports_screen.dart';
 import '../screens/catalog/product_catalog_screen.dart';
 import '../screens/pricing/pricing_simulator_screen.dart';
+import '../screens/pricing/pricing_draft_context.dart';
 import '../screens/customers/customers_screen.dart';
 import '../screens/quotations/quotations_screen.dart';
 import '../screens/orders/sales_orders_screen.dart';
@@ -84,7 +85,11 @@ class AppRouter {
 
       const routePermissions = <String, List<String>>{
         AppRoutes.customers: ['sales.read', 'sales.create', 'sales.modify'],
-        AppRoutes.customerDetail: ['sales.read', 'sales.create', 'sales.modify'],
+        AppRoutes.customerDetail: [
+          'sales.read',
+          'sales.create',
+          'sales.modify',
+        ],
         AppRoutes.products: ['sales.read', 'sales.modify'],
         AppRoutes.productDetail: ['sales.read', 'sales.modify'],
         AppRoutes.pricingSimulator: ['sales.read', 'pricing.read'],
@@ -210,7 +215,12 @@ class AppRouter {
           GoRoute(
             path: AppRoutes.pricingSimulator,
             name: AppRouteNames.pricingSimulator,
-            builder: (context, state) => const PricingSimulatorScreen(),
+            builder: (context, state) => PricingSimulatorScreen(
+              initialCustomerId: state.uri.queryParameters['customer_id'],
+              initialDraft: state.extra is PricingDraftContext
+                  ? state.extra as PricingDraftContext
+                  : null,
+            ),
           ),
           GoRoute(
             path: AppRoutes.quotations,
@@ -224,6 +234,10 @@ class AppRouter {
               canConfirmQuotation: sessionController.scope.hasPermission(
                 'sales.modify',
               ),
+              initialCustomerId: state.uri.queryParameters['customer_id'],
+              initialDraft: state.extra is PricingDraftContext
+                  ? state.extra as PricingDraftContext
+                  : null,
             ),
           ),
           GoRoute(
@@ -231,6 +245,10 @@ class AppRouter {
             name: AppRouteNames.orders,
             builder: (context, state) => SalesOrdersScreen(
               initialOrderId: state.uri.queryParameters['order_id'],
+              initialCustomerId: state.uri.queryParameters['customer_id'],
+              initialDraft: state.extra is PricingDraftContext
+                  ? state.extra as PricingDraftContext
+                  : null,
               currentUserId: sessionController.scope.userId,
             ),
           ),

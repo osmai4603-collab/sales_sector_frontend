@@ -75,8 +75,10 @@
 | `err.409.quotation_expired` | انتهت صلاحية عرض السعر ولا يمكن تأكيده. | This quotation has expired and can no longer be confirmed. | Disable `Confirm` (`SCR-005`). |
 | `err.timeout.no_auto_retry` (`NFR-004`) | انتهت مهلة الاتصال قبل تأكيد النتيجة. لمنع التكرار المالي، لم تتم إعادة الإرسال تلقائيًا؛ تحقق من حالة السجل أولًا. | Connection timed out before confirmation. To prevent duplicate financial records, no automatic retry was sent; please verify record status first. | Mandatory on `SCR-002`, `006`..`009`, `011`. |
 | `info.reports.async_projection` (`NFR-005`) | تعتمد أرقام التقارير على إسقاطات شبه آنية وقد تتأخر لحظيًا عن آخر عملية. | Report figures are sourced from near-real-time projections and may lag briefly behind the latest transaction. | Show with manual Refresh button (`SCR-010`). |
-| `info.blocker.allocate_gap009` | تخصيص الدفعات على الفواتير معطّل مؤقتًا لحين تحديث عقد الخادم (`GAP-009`). | Payment allocation to invoices is temporarily unavailable pending backend contract update (`GAP-009`). | `SCR-009` (`UX-CMP-008`). |
-| `info.blocker.reject_gap008` | رفض المرتجع معطّل مؤقتًا لحين توحيد صلاحيات الخادم (`GAP-008`). | Return rejection is temporarily unavailable pending backend permission alignment (`GAP-008`). | `SCR-011` (`UX-CMP-008`). |
+| `reports.last_successful_fetch` (`NFR-005`) | آخر جلب ناجح للتقارير: | Last successful report fetch: | Append the client-local response completion date/time; retain after failed refresh. |
+| `reports.no_successful_fetch` (`NFR-005`) | لم ينجح أي جلب للتقارير بعد | No successful report fetch yet | Show until the first successful report request. |
+| `info.allocation.server_authoritative` | يتم التحقق من الرصيد والتخصيص من الخادم. عقد الفاتورة لا يعرض رصيدًا مفتوحًا؛ ويتم تخصيص فاتورة واحدة لكل طلب. عند اختيار عدة فواتير تُرسل الطلبات بالتسلسل وتتوقف عند أول فشل أو نتيجة غير مؤكدة. | Allocation and balances are validated by the server. The invoice contract does not expose open balance; each request allocates one invoice. Multi-invoice UI batches run sequentially and stop on first failure or uncertain outcome. | `SCR-009` (replaces deprecated `info.blocker.allocate_gap009`). |
+| `info.return.reject.no_reason` | رفض المرتجع نهائي ولا يدعم عقد API الحالي إرسال سبب الرفض. | Return rejection is final and the current API contract does not accept a rejection reason. | `SCR-011` (replaces deprecated `info.blocker.reject_gap008`). |
 
 ### 5.2 `REL-001` Screen Copy & Labels Glossary (`UX-SCR-001`, `003`, `004`, `010`)
 
@@ -114,6 +116,8 @@ Ready-to-implement bilingual UI labels for all `REL-001` (`Ready`) screens:
 | `UX-SCR-010` | `reports.tab.backlog` | متأخرات التسليم | Fulfillment Backlog | No query params (`routes.go:499`) |
 | `UX-SCR-010` | `reports.tab.aging` | أعمار الديون التجارية | Commercial Aging | Params: `page`, `page_size <= 200` |
 | `UX-SCR-010` | `reports.action.refresh` | تحديث يدوي | Manual Refresh | Paired with `NFR-005` banner |
+| `UX-SCR-010` | `reports.last_successful_fetch` | آخر جلب ناجح للتقارير: | Last successful report fetch: | Client response time; not projection generation time |
+| `UX-SCR-010` | `reports.no_successful_fetch` | لم ينجح أي جلب للتقارير بعد | No successful report fetch yet | Before the first successful request |
 | `UX-SCR-010` | `reports.err.date_range` | تاريخ البداية يجب أن يكون قبل أو مساويًا لتاريخ النهاية. | Start date (`from`) must be on or before end date (`to`). | `from > to` validation |
 
 ## 6. Locale QA matrix

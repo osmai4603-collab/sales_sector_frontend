@@ -57,6 +57,51 @@ class InvoicingController
   Future<void> list({int page = 1, int pageSize = 20, String? status}) =>
       load(page: page, pageSize: pageSize, status: status);
 
+  Future<void> loadNextPage() async {
+    final current = switch (state) {
+      PagedSuccess<SalesInvoiceViewModel> value => value,
+      PagedFailure<SalesInvoiceViewModel> value => value.previousData,
+      _ => null,
+    };
+    if (current == null || current.items.length >= current.total) return;
+    emit(
+      PagedLoadingNextPage<SalesInvoiceViewModel>(
+        items: current.items,
+        page: current.page,
+        pageSize: current.pageSize,
+        total: current.total,
+      ),
+    );
+    final result = await _repository.list(
+      page: current.page + 1,
+      pageSize: current.pageSize,
+      status: _status,
+    );
+    if (isClosed) return;
+    if (result.isSuccess) {
+      emit(
+        PagedSuccess<SalesInvoiceViewModel>(
+          items: result.data.items.map(InvoicingMapper.fromApi).toList(),
+          page: result.data.page,
+          pageSize: result.data.pageSize,
+          total: result.data.total,
+        ),
+      );
+    } else {
+      emit(PagedFailure<SalesInvoiceViewModel>(result.error, previousData: current));
+    }
+  }
+
+  Future<void> loadPreviousPage() async {
+    final current = switch (state) {
+      PagedSuccess<SalesInvoiceViewModel> value => value,
+      PagedFailure<SalesInvoiceViewModel> value => value.previousData,
+      _ => null,
+    };
+    if (current == null || current.page <= 1) return;
+    await load(page: current.page - 1, pageSize: current.pageSize, status: _status);
+  }
+
   Future<void> get(String id) async {
     detailState = const AsyncLoading<SalesInvoiceViewModel>();
     final result = await _repository.get(id);

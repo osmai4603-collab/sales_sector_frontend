@@ -252,6 +252,9 @@ class _DeliveryHistoryScreenState extends State<DeliveryHistoryScreen> {
                             ? 'إعادة تعيين عوامل التصفية'
                             : 'Reset filters')
                       : null,
+                  actionKey: hasFilters
+                      ? const ValueKey('deliveries-reset-filters')
+                      : null,
                   onAction: hasFilters ? _resetFilters : null,
                   key: ValueKey(
                     hasFilters ? 'deliveries-no-results' : 'deliveries-empty',
@@ -312,6 +315,17 @@ class _DeliveryHistoryScreenState extends State<DeliveryHistoryScreen> {
                               );
                             },
                     ),
+                  if (state is PagedSuccess<DeliveryViewModel>)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        isArabic
+                            ? 'صفحة ${state.page} · حجم الصفحة ${state.pageSize} · الإجمالي ${state.total}'
+                            : 'Page ${state.page} · Page size ${state.pageSize} · Total ${state.total}',
+                        key: const ValueKey('deliveries-page-indicator'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                   if (state is PagedLoadingNextPage<DeliveryViewModel>)
                     const Padding(
                       padding: EdgeInsets.all(16),
@@ -339,6 +353,7 @@ class _DeliveryHistoryScreenState extends State<DeliveryHistoryScreen> {
     required String detail,
     required Key key,
     String? actionLabel,
+    Key? actionKey,
     VoidCallback? onAction,
   }) {
     return Center(
@@ -353,7 +368,11 @@ class _DeliveryHistoryScreenState extends State<DeliveryHistoryScreen> {
             Text(detail, textAlign: TextAlign.center),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+              OutlinedButton(
+                key: actionKey,
+                onPressed: onAction,
+                child: Text(actionLabel),
+              ),
             ],
           ],
         ),

@@ -167,5 +167,5 @@
 - **Timing:** Immediate (يقرأ من جداول إسقاطات محدثة غير متزامن — قد يتأخر عن اللحظة الآنية).
 - **Backend mapping:** `OPR-031`..`OPR-033` (`CTR-028`..`CTR-030`).
 - **Evidence:** `EVD-002`, `EVD-015`.
-- **Acceptance criteria:** `AC-022`, `AC-023`, `AC-024`.
+- **Acceptance criteria:** `AC-022`, `AC-023`, `AC-024`, `AC-028`.
 - **Priority/release:** Must / `REL-001` (Ready).

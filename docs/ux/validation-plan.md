@@ -51,10 +51,10 @@
 
 - **Objective:** Confirm users can browse catalog, simulate pricing, and filter reports without assistance.
 - **User group/task:** `UX-USR-001`..`003` / `UX-JNY-001`, `UX-JNY-002`.
-- **Linked requirement IDs:** `UIR-006`, `UIR-008`, `UIR-025`..`027`, `AC-006`, `AC-008`, `AC-023`..`025`.
+- **Linked requirement IDs:** `UIR-006`, `UIR-008`, `UIR-025`..`027`, `UIR-033`, `AC-006`, `AC-008`, `AC-023`..`025`, `AC-028`.
 - **Preconditions:** Seeded catalog & projection data; valid `sales.read` JWT.
-- **Scenario:** Filter `SCR-003` -> simulate discounted quote in `SCR-004` -> filter `SCR-010` `Sales Summary` (`from <= to`) and paginate `Commercial Aging` (`<= 200`).
-- **Expected result & success criteria:** All 3 tasks completed; users notice `RequiresDiscountApproval` badge and `NFR-005` async projection notice.
+- **Scenario:** Filter `SCR-003` -> simulate discounted quote in `SCR-004` -> filter `SCR-010` `Sales Summary` (`from <= to`), paginate `Commercial Aging` (`<= 200`), and verify the last-success timestamp survives a failed refresh.
+- **Expected result & success criteria:** All tasks completed; users notice `RequiresDiscountApproval`, `NFR-005` async projection notice, and distinguish the client fetch time from projection generation time.
 - **Method / Status:** Moderated test / `Not run`.
 
 ### `UX-VAL-002` — Stakeholder Workflow Sign-off (`DEC-007`)

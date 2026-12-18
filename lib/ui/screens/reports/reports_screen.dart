@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../application/core/async_view_state.dart';
 import '../../../application/features/features.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/themes/design_tokens.dart';
@@ -204,6 +206,35 @@ class _ReportsScreenState extends State<ReportsScreen>
                 ),
               ),
               SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: tokens.spacing.medium,
+                    end: tokens.spacing.medium,
+                    bottom: tokens.spacing.small,
+                  ),
+                  child: BlocBuilder<ReportsController, AsyncViewState<Object>>(
+                    bloc: _controller,
+                    builder: (context, state) {
+                      final timestamp = _controller.lastSuccessfulFetchAt;
+                      final isArabic =
+                          Localizations.localeOf(context).languageCode == 'ar';
+                      final label = timestamp == null
+                          ? (isArabic
+                                ? 'لم ينجح أي جلب للتقارير بعد'
+                                : 'No successful report fetch yet')
+                          : _lastFetchLabel(context, timestamp, isArabic);
+                      return Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          label,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
                 child: TabBar(
                   controller: _tabController,
                   tabs: [
@@ -238,5 +269,22 @@ class _ReportsScreenState extends State<ReportsScreen>
         ),
       ),
     );
+  }
+
+  String _lastFetchLabel(
+    BuildContext context,
+    DateTime timestamp,
+    bool isArabic,
+  ) {
+    final localTimestamp = timestamp.toLocal();
+    final materialLocalizations = MaterialLocalizations.of(context);
+    final date = materialLocalizations.formatFullDate(localTimestamp);
+    final time = materialLocalizations.formatTimeOfDay(
+      TimeOfDay.fromDateTime(localTimestamp),
+    );
+    final formattedTimestamp = '$date $time';
+    return isArabic
+        ? 'آخر جلب ناجح للتقارير: $formattedTimestamp'
+        : 'Last successful report fetch: $formattedTimestamp';
   }
 }

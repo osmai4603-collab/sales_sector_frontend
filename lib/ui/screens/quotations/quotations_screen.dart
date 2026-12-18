@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +17,7 @@ import '../../../core/widgets/sales_monetary_field.dart';
 import '../../../core/widgets/sales_notice_banner.dart';
 import '../../../core/widgets/sales_status_badge.dart';
 import '../../widgets/dirty_form_guard.dart';
+import '../pricing/pricing_draft_context.dart';
 
 enum _QuotationFilter {
   all,
@@ -26,6 +29,55 @@ enum _QuotationFilter {
   cancelled,
 }
 
+class _QuotationPaginationBar extends StatelessWidget {
+  const _QuotationPaginationBar({
+    required this.page,
+    required this.pageSize,
+    required this.total,
+    required this.isArabic,
+    required this.isLoading,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final int pageSize;
+  final int total;
+  final bool isArabic;
+  final bool isLoading;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalPages = total == 0 ? 1 : ((total - 1) ~/ pageSize) + 1;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        Text(
+          isArabic
+              ? 'صفحة $page من $totalPages · الإجمالي $total'
+              : 'Page $page of $totalPages · Total $total',
+          key: const ValueKey('quotations-page-indicator'),
+        ),
+        OutlinedButton(
+          key: const ValueKey('quotations-previous-page'),
+          onPressed: page > 1 && !isLoading ? onPrevious : null,
+          child: Text(isArabic ? 'السابق' : 'Previous'),
+        ),
+        OutlinedButton(
+          key: const ValueKey('quotations-next-page'),
+          onPressed: page < totalPages && !isLoading ? onNext : null,
+          child: Text(isArabic ? 'التالي' : 'Next'),
+        ),
+      ],
+    );
+  }
+}
+
 class QuotationsScreen extends StatefulWidget {
   const QuotationsScreen({
     super.key,
@@ -33,12 +85,16 @@ class QuotationsScreen extends StatefulWidget {
     this.controller,
     this.canCreateQuotation = true,
     this.canConfirmQuotation = true,
+    this.initialCustomerId,
+    this.initialDraft,
   });
 
   final DirtyFormGuard? dirtyFormGuard;
   final QuotationsController? controller;
   final bool canCreateQuotation;
   final bool canConfirmQuotation;
+  final String? initialCustomerId;
+  final PricingDraftContext? initialDraft;
 
   @override
   State<QuotationsScreen> createState() => _QuotationsScreenState();
@@ -53,6 +109,8 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
   String? _selectedId;
   String? _notice;
   bool _commandInProgress = false;
+  late final TextEditingController _searchController;
+  Timer? _searchDebounce;
 
   bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
 
@@ -63,15 +121,69 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
     _dirtyFormGuard = widget.dirtyFormGuard ?? DirtyFormGuard();
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? sl<QuotationsController>();
-    _controller.load();
+    _searchController = TextEditingController();
+    _loadFirstPage();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     _dirtyFormGuard.markDirty(false);
     if (_ownsDirtyFormGuard) _dirtyFormGuard.dispose();
     if (_ownsController) _controller.close();
     super.dispose();
+  }
+
+  String? get _customerFilter {
+    final value = (widget.initialCustomerId ?? widget.initialDraft?.customerId)
+        ?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  String? get _statusFilter => switch (_filter) {
+    _QuotationFilter.all => null,
+    _QuotationFilter.draft => 'draft',
+    _QuotationFilter.confirmed => 'confirmed',
+    _QuotationFilter.sent => 'sent',
+    _QuotationFilter.converted => 'converted',
+    _QuotationFilter.expired => 'expired',
+    _QuotationFilter.cancelled => 'cancelled',
+  };
+
+  void _loadFirstPage() {
+    _controller.load(
+      page: 1,
+      pageSize: 20,
+      query: _searchController.text.trim().isEmpty
+          ? null
+          : _searchController.text.trim(),
+      status: _statusFilter,
+      customerId: _customerFilter,
+    );
+  }
+
+  void _scheduleSearch(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      setState(() {
+        _selectedId = null;
+        _notice = null;
+      });
+      _loadFirstPage();
+    });
+  }
+
+  void _resetFilters() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _filter = _QuotationFilter.all;
+      _selectedId = null;
+      _notice = null;
+    });
+    _loadFirstPage();
   }
 
   List<QuotationViewModel> _visible(List<QuotationViewModel> quotations) {
@@ -151,9 +263,21 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
 
   Future<void> _createQuotation() async {
     _dirtyFormGuard.markDirty(true);
+    final initialCustomerId =
+        (widget.initialCustomerId ?? widget.initialDraft?.customerId)?.trim();
+    final initialCurrency = (widget.initialDraft?.currency ?? '').trim();
+    final initialLines = widget.initialDraft?.lines ?? const <PricingDraftLine>[];
     final input = await showDialog<CreateQuotationInput>(
       context: context,
-      builder: (_) => const _QuotationEditorDialog(),
+      builder: (_) => _QuotationEditorDialog(
+        initialCustomerId:
+            (initialCustomerId == null || initialCustomerId.isEmpty)
+            ? null
+            : initialCustomerId,
+        initialCurrency: initialCurrency.isEmpty ? null : initialCurrency,
+        initialLines: initialLines,
+        pricingResult: widget.initialDraft?.result,
+      ),
     );
     if (input == null) {
       _dirtyFormGuard.markDirty(false);
@@ -171,6 +295,8 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = SalesThemeTokens.of(context);
+    final initialCustomerId =
+        (widget.initialCustomerId ?? widget.initialDraft?.customerId)?.trim();
     return BlocBuilder<QuotationsController, PagedState<QuotationViewModel>>(
       bloc: _controller,
       builder: (context, pagedState) {
@@ -181,6 +307,8 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
             : pagedState is PagedFailure<QuotationViewModel> &&
                   pagedState.previousData != null
             ? pagedState.previousData!.items
+            : pagedState is PagedLoadingNextPage<QuotationViewModel>
+            ? pagedState.items
             : const <QuotationViewModel>[];
         final visible = _visible(quotations);
         if (_selectedId == null && visible.isNotEmpty) {
@@ -194,6 +322,30 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
           }
         }
         selected ??= visible.isEmpty ? null : visible.first;
+        final pageInfo = switch (pagedState) {
+          PagedSuccess<QuotationViewModel>() => (
+            page: pagedState.page,
+            pageSize: pagedState.pageSize,
+            total: pagedState.total,
+          ),
+          PagedLoadingNextPage<QuotationViewModel>() => (
+            page: pagedState.page,
+            pageSize: pagedState.pageSize,
+            total: pagedState.total,
+          ),
+          PagedFailure<QuotationViewModel>(:final previousData)
+            when previousData != null =>
+            (
+              page: previousData.page,
+              pageSize: previousData.pageSize,
+              total: previousData.total,
+            ),
+          _ => null,
+        };
+        final hasActiveFilters =
+            _searchController.text.trim().isNotEmpty ||
+            _filter != _QuotationFilter.all ||
+            _customerFilter != null;
 
         return SafeArea(
           child: SingleChildScrollView(
@@ -223,8 +375,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                       if (widget.canCreateQuotation)
                         FilledButton.icon(
                           key: const ValueKey('quotation-new-button'),
-                          onPressed:
-                              _commandInProgress ? null : _createQuotation,
+                          onPressed: _commandInProgress
+                              ? null
+                              : _createQuotation,
                           icon: const Icon(Icons.add),
                           label: Text(_isArabic ? 'عرض جديد' : 'New quotation'),
                         ),
@@ -241,6 +394,29 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                       message: _formatError(pagedState.error),
                       tone: SalesStatusTone.danger,
                     ),
+                  if (initialCustomerId != null && initialCustomerId.isNotEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: tokens.spacing.small),
+                      child: SalesNoticeBanner(
+                        title: _isArabic ? 'سياق العميل' : 'Customer context',
+                        message: _isArabic
+                            ? 'يتم عرض عروض الأسعار للعميل: $initialCustomerId'
+                            : 'Showing quotations for customer: $initialCustomerId',
+                        tone: SalesStatusTone.info,
+                      ),
+                    ),
+                  TextField(
+                    key: const ValueKey('quotations-search'),
+                    controller: _searchController,
+                    onChanged: _scheduleSearch,
+                    decoration: InputDecoration(
+                      labelText: _isArabic
+                          ? 'بحث برقم عرض السعر'
+                          : 'Search quotation number',
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacing.small),
                   if (_notice != null)
                     Padding(
                       padding: EdgeInsets.only(bottom: tokens.spacing.small),
@@ -271,25 +447,60 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                       return ChoiceChip(
                         label: Text(label),
                         selected: _filter == filter,
-                        onSelected: (_) => setState(() {
-                          _filter = filter;
-                          _selectedId = null;
-                          _notice = null;
-                        }),
+                        onSelected: (_) {
+                          setState(() {
+                            _filter = filter;
+                            _selectedId = null;
+                            _notice = null;
+                          });
+                          _loadFirstPage();
+                        },
                       );
                     }).toList(),
                   ),
                   SizedBox(height: tokens.spacing.small),
-                  if (visible.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(tokens.spacing.largeMedium),
-                        child: Text(
-                          _isArabic
-                              ? 'لا توجد عروض أسعار متاحة.'
-                              : 'No quotations available.',
-                        ),
+                  if (visible.isEmpty &&
+                      pagedState is PagedLoadingFirstPage<QuotationViewModel>)
+                    const SizedBox.shrink()
+                  else if (visible.isEmpty &&
+                      pagedState is PagedFailure<QuotationViewModel> &&
+                      pagedState.previousData == null)
+                    const SizedBox.shrink()
+                  else if (visible.isEmpty)
+                    SalesNoticeBanner(
+                      key: ValueKey(
+                        hasActiveFilters
+                            ? 'quotations-no-results'
+                            : 'quotations-empty',
                       ),
+                      title: hasActiveFilters
+                          ? (_isArabic
+                                ? 'لا توجد عروض مطابقة'
+                                : 'No matching quotations')
+                          : (_isArabic
+                                ? 'لا توجد عروض أسعار متاحة.'
+                                : 'No quotations available.'),
+                      message: hasActiveFilters
+                          ? (_isArabic
+                                ? 'جرّب تغيير البحث أو عوامل التصفية.'
+                                : 'Try changing the search or filters.')
+                          : (_isArabic
+                                ? 'ستظهر عروض الأسعار هنا.'
+                                : 'Quotations will appear here.'),
+                      tone: hasActiveFilters
+                          ? SalesStatusTone.warning
+                          : SalesStatusTone.info,
+                      action: hasActiveFilters
+                          ? TextButton(
+                              key: const ValueKey('quotations-reset-filters'),
+                              onPressed: _resetFilters,
+                              child: Text(
+                                _isArabic
+                                    ? 'إعادة تعيين عوامل التصفية'
+                                    : 'Reset filters',
+                              ),
+                            )
+                          : null,
                     )
                   else ...[
                     SizedBox(
@@ -333,6 +544,20 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                         },
                       ),
                     ),
+                    if (pageInfo != null) ...[
+                      SizedBox(height: tokens.spacing.small),
+                      _QuotationPaginationBar(
+                        page: pageInfo.page,
+                        pageSize: pageInfo.pageSize,
+                        total: pageInfo.total,
+                        isArabic: _isArabic,
+                        isLoading:
+                            pagedState
+                                is PagedLoadingNextPage<QuotationViewModel>,
+                        onPrevious: _controller.loadPreviousPage,
+                        onNext: _controller.loadNextPage,
+                      ),
+                    ],
                     SizedBox(height: tokens.spacing.medium),
                     if (selected != null) _buildEditor(selected, tokens),
                   ],
@@ -349,8 +574,7 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
     final places = CurrencyPlaces.placesFor(quotation.currency);
     final status = quotation.status.toLowerCase();
     final canConfirm =
-        widget.canConfirmQuotation &&
-        (status == 'draft' || status == 'sent');
+        widget.canConfirmQuotation && (status == 'draft' || status == 'sent');
     final isExpired =
         quotation.validUntil != null &&
         DateTime.now().toUtc().isAfter(quotation.validUntil!.toUtc());
@@ -437,7 +661,9 @@ class _QuotationsScreenState extends State<QuotationsScreen> {
                             () => _controller.confirm(quotation.id),
                           )
                         : null,
-                    disabledReason: isExpired ? '409 ErrQuotationExpired' : null,
+                    disabledReason: isExpired
+                        ? '409 ErrQuotationExpired'
+                        : null,
                   ),
               ],
             ),
@@ -468,7 +694,17 @@ class _Summary extends StatelessWidget {
 }
 
 class _QuotationEditorDialog extends StatefulWidget {
-  const _QuotationEditorDialog();
+  const _QuotationEditorDialog({
+    this.initialCustomerId,
+    this.initialCurrency,
+    this.initialLines = const [],
+    this.pricingResult,
+  });
+
+  final String? initialCustomerId;
+  final String? initialCurrency;
+  final List<PricingDraftLine> initialLines;
+  final PricingBreakdownViewModel? pricingResult;
 
   @override
   State<_QuotationEditorDialog> createState() => _QuotationEditorDialogState();
@@ -489,19 +725,30 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
   void initState() {
     super.initState();
     final now = DateTime.now().toUtc();
-    _customer = TextEditingController();
-    _currency = TextEditingController(text: 'YER');
+    final initialCurrency = (widget.initialCurrency ?? 'YER')
+        .trim()
+        .toUpperCase();
+    final places = CurrencyPlaces.placesFor(initialCurrency);
+    _customer = TextEditingController(text: widget.initialCustomerId ?? '');
+    _currency = TextEditingController(
+      text: initialCurrency.isEmpty ? 'YER' : initialCurrency,
+    );
     _number = TextEditingController();
     _issue = TextEditingController(text: _dateText(now));
     _validUntil = TextEditingController(
       text: _dateText(now.add(const Duration(days: 14))),
     );
-    _product = TextEditingController();
+    final firstLine = widget.initialLines.isEmpty
+        ? null
+        : widget.initialLines.first;
+    _product = TextEditingController(text: firstLine?.productId ?? '');
     _quantity = TextEditingController(
-      text: '1',
+      text: (firstLine?.quantity ?? DecimalMoney.parse('1', places: places))
+          .toPlainString(),
     );
     _price = TextEditingController(
-      text: '0',
+      text: (firstLine?.unitPrice ?? DecimalMoney.zero(places: places))
+          .toPlainString(),
     );
   }
 
@@ -558,17 +805,64 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
       return;
     }
     if (quantity.isNegative || quantity.isZero || price.isNegative) return;
-    final lineTotal = quantity.multiply(price).roundToPlaces(places);
-    final line = QuotationLineViewModel(
-      id: null,
-      productId: _product.text.trim(),
-      uomId: null,
-      quantity: quantity,
-      unitPrice: price,
-      lineDiscountPct: DecimalMoney.zero(places: places),
-      taxRate: DecimalMoney.zero(places: places),
-      lineTotal: lineTotal,
-    );
+    final lines = <QuotationLineViewModel>[];
+    if (widget.initialLines.isEmpty) {
+      lines.add(
+        QuotationLineViewModel(
+          id: null,
+          productId: _product.text.trim(),
+          uomId: null,
+          quantity: quantity,
+          unitPrice: price,
+          lineDiscountPct: DecimalMoney.zero(places: places),
+          taxRate: DecimalMoney.zero(places: places),
+          lineTotal: quantity.multiply(price).roundToPlaces(places),
+        ),
+      );
+    } else {
+      final result = widget.pricingResult;
+      var resultMatchesDraft =
+          result != null &&
+          result.lines.length == widget.initialLines.length;
+      if (resultMatchesDraft) {
+        final pricedResult = result;
+        for (var index = 0; index < widget.initialLines.length; index++) {
+          final draftLine = widget.initialLines[index];
+          final pricedLine = pricedResult.lines[index];
+          final productId = index == 0
+              ? _product.text.trim()
+              : draftLine.productId;
+          final lineQuantity = index == 0 ? quantity : draftLine.quantity;
+          final unitPrice = index == 0 ? price : draftLine.unitPrice;
+          if (pricedLine.productId != productId ||
+              pricedLine.quantity != lineQuantity ||
+              pricedLine.unitPrice != unitPrice) {
+            resultMatchesDraft = false;
+            break;
+          }
+        }
+      }
+      for (var index = 0; index < widget.initialLines.length; index++) {
+        final draftLine = widget.initialLines[index];
+        final lineQuantity = index == 0 ? quantity : draftLine.quantity;
+        final unitPrice = index == 0 ? price : draftLine.unitPrice;
+        final lineTotal = resultMatchesDraft
+            ? result!.lines[index].total.roundToPlaces(places)
+            : lineQuantity.multiply(unitPrice).roundToPlaces(places);
+        lines.add(
+          QuotationLineViewModel(
+            id: null,
+            productId: index == 0 ? _product.text.trim() : draftLine.productId,
+            uomId: null,
+            quantity: lineQuantity,
+            unitPrice: unitPrice,
+            lineDiscountPct: draftLine.lineDiscountPct,
+            taxRate: draftLine.taxRate,
+            lineTotal: lineTotal,
+          ),
+        );
+      }
+    }
     Navigator.of(context).pop(
       CreateQuotationInput(
         customerId: _customer.text.trim(),
@@ -578,7 +872,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
         quotationNumber: _number.text.trim().isEmpty
             ? null
             : _number.text.trim(),
-        lines: [line],
+        lines: lines,
       ),
     );
   }
@@ -587,9 +881,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     return AlertDialog(
-      title: Text(
-        isArabic ? 'إنشاء عرض سعر' : 'Create quotation',
-      ),
+      title: Text(isArabic ? 'إنشاء عرض سعر' : 'Create quotation'),
       content: SizedBox(
         width: 520,
         child: Form(
@@ -599,6 +891,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
+                  key: const ValueKey('quotation-create-customer-field'),
                   controller: _customer,
                   decoration: InputDecoration(
                     labelText: isArabic ? 'معرّف العميل' : 'Customer ID',
@@ -607,6 +900,7 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
                       value == null || value.trim().isEmpty ? 'Required' : null,
                 ),
                 TextFormField(
+                  key: const ValueKey('quotation-create-currency-field'),
                   controller: _currency,
                   decoration: const InputDecoration(labelText: 'Currency'),
                   validator: (value) =>
@@ -644,6 +938,18 @@ class _QuotationEditorDialogState extends State<_QuotationEditorDialog> {
                   validator: (value) =>
                       value == null || value.trim().isEmpty ? 'Required' : null,
                 ),
+                if (widget.initialLines.length > 1)
+                  for (final line in widget.initialLines.skip(1))
+                    ListTile(
+                      dense: true,
+                      title: Text(line.name.isEmpty ? line.productId : line.name),
+                      subtitle: Text(
+                        '${line.quantity.toPlainString()} × ${line.unitPrice.toPlainString()} ${_currency.text}',
+                      ),
+                      trailing: Text(
+                        '${line.lineDiscountPct.toPlainString()}% / ${line.taxRate.toPlainString()}%',
+                      ),
+                    ),
                 SalesMonetaryField(
                   controller: _quantity,
                   label: isArabic ? 'الكمية' : 'Quantity',

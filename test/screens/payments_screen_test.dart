@@ -108,6 +108,9 @@ void main() {
         ResourceError('Allocation API unavailable'),
       );
       repository.allocateDelay = const Duration(milliseconds: 300);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('payment-allocation-action')),
+      );
       await tester.tap(find.byKey(const ValueKey('payment-allocation-action')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('payment-allocation-action')));

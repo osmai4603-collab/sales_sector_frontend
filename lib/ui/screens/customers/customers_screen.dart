@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -109,6 +111,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   String? _selectedCustomerId;
   bool _drawerOpen = false;
   bool _commandInProgress = false;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -116,9 +119,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? sl<CustomersController>();
     _searchController.addListener(_onSearchChanged);
-    if (widget.initialCustomerId != null) {
-      _searchController.text = widget.initialCustomerId!;
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _loadServerCustomers();
@@ -139,6 +139,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     if (_ownsController) _controller.close();
@@ -146,10 +147,17 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   void _onSearchChanged() {
-    if (!mounted) return;
-    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      setState(() {});
+      _loadFirstPage();
+    });
+  }
+
+  void _loadFirstPage() {
     _controller.load(
-      pageSize: 100,
+      pageSize: 20,
       query: _searchController.text.trim().isEmpty
           ? null
           : _searchController.text.trim(),
@@ -159,8 +167,21 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
+  bool get _hasActiveCustomerFilters =>
+      _searchController.text.trim().isNotEmpty ||
+      _statusFilter != CustomerStatusFilter.all;
+
+  void _resetCustomerFilters() {
+    _searchDebounce?.cancel();
+    _searchController.removeListener(_onSearchChanged);
+    _searchController.clear();
+    _searchController.addListener(_onSearchChanged);
+    setState(() => _statusFilter = CustomerStatusFilter.all);
+    _loadFirstPage();
+  }
+
   Future<void> _loadServerCustomers() async {
-    await _controller.load(pageSize: 100);
+    await _controller.load(pageSize: 20);
     if (!mounted) return;
     if (widget.initialCustomerId != null) {
       await _controller.get(widget.initialCustomerId!);
@@ -183,11 +204,16 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   List<Customer> get _filteredCustomers {
+    final query = _searchController.text.trim().toLowerCase();
     return _customers.where((customer) {
       final matchesStatus =
           _statusFilter == CustomerStatusFilter.all ||
           customer.status.name == _statusFilter.name;
-      return matchesStatus;
+      final matchesQuery =
+          query.isEmpty ||
+          customer.code.toLowerCase().contains(query) ||
+          customer.name.toLowerCase().contains(query);
+      return matchesStatus && matchesQuery;
     }).toList();
   }
 
@@ -392,11 +418,41 @@ class _CustomersScreenState extends State<CustomersScreen> {
                           )
                         : pagedState is PagedEmpty<CustomerViewModel>
                         ? SalesNoticeBanner(
-                            title: isArabic ? 'لا يوجد عملاء' : 'No customers',
-                            tone: SalesStatusTone.info,
-                            message: isArabic
-                                ? 'لا توجد سجلات عملاء متاحة.'
-                                : 'No customer records are available.',
+                            key: ValueKey(
+                              _hasActiveCustomerFilters
+                                  ? 'customers-no-results'
+                                  : 'customers-empty',
+                            ),
+                            title: _hasActiveCustomerFilters
+                                ? (isArabic
+                                      ? 'لا توجد نتائج مطابقة'
+                                      : 'No matching customers')
+                                : (isArabic
+                                      ? 'لا يوجد عملاء'
+                                      : 'No customers'),
+                            tone: _hasActiveCustomerFilters
+                                ? SalesStatusTone.warning
+                                : SalesStatusTone.info,
+                            message: _hasActiveCustomerFilters
+                                ? (isArabic
+                                      ? 'جرّب تغيير البحث أو عوامل التصفية.'
+                                      : 'Try changing the search or filters.')
+                                : (isArabic
+                                      ? 'لا توجد سجلات عملاء متاحة.'
+                                      : 'No customer records are available.'),
+                            action: _hasActiveCustomerFilters
+                                ? TextButton(
+                                    key: const ValueKey(
+                                      'customers-reset-filters',
+                                    ),
+                                    onPressed: _resetCustomerFilters,
+                                    child: Text(
+                                      isArabic
+                                          ? 'إعادة تعيين عوامل التصفية'
+                                          : 'Reset filters',
+                                    ),
+                                  )
+                                : null,
                           )
                         : pagedState is PagedSuccess<CustomerViewModel> &&
                               pagedState.page * pagedState.pageSize <
@@ -434,10 +490,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 onChanged: (_) => setState(() {}),
                                 decoration: InputDecoration(
                                   labelText: isArabic
-                                      ? 'البحث باستخدام UUID'
-                                      : 'Search by UUID',
-                                  hintText:
-                                      'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+                                      ? 'بحث بالاسم أو رمز العميل'
+                                      : 'Search by name or customer code',
+                                  hintText: isArabic
+                                      ? 'الاسم أو رمز العميل'
+                                      : 'Name or customer code',
                                   prefixIcon: const Icon(Icons.search),
                                   suffixIcon: _searchController.text.isEmpty
                                       ? null
@@ -445,10 +502,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                           tooltip: isArabic
                                               ? 'مسح البحث'
                                               : 'Clear search',
-                                          onPressed: () {
-                                            _searchController.clear();
-                                            setState(() {});
-                                          },
+                                          onPressed: _searchController.clear,
                                           icon: const Icon(Icons.clear),
                                         ),
                                 ),
@@ -475,19 +529,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                     onChanged: (value) {
                                       if (value != null) {
                                         setState(() => _statusFilter = value);
-                                        _controller.load(
-                                          pageSize: 100,
-                                          query:
-                                              _searchController.text
-                                                  .trim()
-                                                  .isEmpty
-                                              ? null
-                                              : _searchController.text.trim(),
-                                          status:
-                                              value == CustomerStatusFilter.all
-                                              ? null
-                                              : _apiStatus(value),
-                                        );
+                                        _loadFirstPage();
                                       }
                                     },
                                   ),

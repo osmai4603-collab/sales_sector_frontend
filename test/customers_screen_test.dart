@@ -68,7 +68,6 @@ class _FakeCustomersRepository implements CustomersRepository {
       items = items
           .where(
             (item) =>
-                item.id.toLowerCase().contains(normalized) ||
                 item.customerCode.toLowerCase().contains(normalized) ||
                 item.name.toLowerCase().contains(normalized),
           )
@@ -160,7 +159,7 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
   });
 
-  testWidgets('limits customer search to UUID and opens UUID detail route', (
+  testWidgets('searches customers by name/code and opens UUID detail route', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1280, 900));
@@ -186,11 +185,13 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField), 'CUST-1042');
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(find.text('Al-Nukhba Trading & Contracting Co.'), findsWidgets);
 
     const uuid = 'b4d891c3-7a02-4be6-9201-000000001041';
-    await tester.enterText(find.byType(TextField), uuid);
+    await tester.enterText(find.byType(TextField), 'Al-Ufuq');
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(find.text('Al-Ufuq Industrial Supplies Est.'), findsOneWidget);
     expect(router.routeInformationProvider.value.uri.path, '/customers');
@@ -285,14 +286,13 @@ GoRouter _router(
   routes: [
     GoRoute(
       path: '/customers',
-      builder: (context, state) =>
-          Scaffold(
-            body: CustomersScreen(
-              controller: controller,
-              canCreate: canCreate,
-              canChangeStatus: canChangeStatus,
-            ),
-          ),
+      builder: (context, state) => Scaffold(
+        body: CustomersScreen(
+          controller: controller,
+          canCreate: canCreate,
+          canChangeStatus: canChangeStatus,
+        ),
+      ),
     ),
     GoRoute(
       path: '/customers/:id',

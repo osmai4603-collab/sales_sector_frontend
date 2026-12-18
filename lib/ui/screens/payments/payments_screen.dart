@@ -117,6 +117,7 @@ class PaymentsScreen extends StatefulWidget {
 
 class _PaymentsScreenState extends State<PaymentsScreen> {
   late List<PaymentRecord> _payments;
+  final Map<String, PaymentRecord> _refundUpdates = {};
   late String? _selectedPaymentReference;
   late final DirtyFormGuard _dirtyFormGuard;
   late final bool _ownsDirtyFormGuard;
@@ -132,14 +133,38 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   bool _invoiceLoadAttempted = false;
   ApiError? _invoiceLoadError;
   List<SalesInvoiceViewModel> _invoices = const [];
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _statusFilter;
+  int _pageSize = 20;
 
   bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
+
+  bool get _hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty || (_statusFilter != null && _statusFilter!.isNotEmpty);
+
+  List<PaymentRecord> _visiblePayments(List<PaymentRecord> source) {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return source;
+    return source
+        .where((p) => p.reference.toLowerCase().contains(q) || p.customerName.toLowerCase().contains(q))
+        .toList(growable: false);
+  }
 
   PaymentRecord? get _selectedPayment {
     for (final payment in _payments) {
       if (payment.reference == _selectedPaymentReference) return payment;
     }
     return null;
+  }
+
+  PaymentRecord _mergeRefundUpdate(PaymentRecord payment) {
+    final update = _refundUpdates[payment.reference];
+    if (update == null) return payment;
+    return payment.copyWith(
+      refundableBalance: update.refundableBalance,
+      refunds: update.refunds,
+    );
   }
 
   List<CustomerViewModel> get _currentCustomers {
@@ -179,20 +204,35 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     _selectedPaymentReference = _payments.isEmpty
         ? null
         : _payments.first.reference;
-    if (widget.initialPayments == null) _controller?.load();
     if (widget.initialPayments == null) {
+      _controller?.load(page: 1, pageSize: _pageSize, status: _statusFilter);
       _customersController?.load(pageSize: 100);
     }
   }
 
   @override
   void dispose() {
+    _searchController.dispose();
     _dirtyFormGuard.markDirty(false);
     if (_ownsDirtyFormGuard) _dirtyFormGuard.dispose();
     if (_ownsController) _controller?.close();
     if (_ownsCustomersController) _customersController?.close();
     if (_ownsInvoicingController) _invoicingController?.close();
     super.dispose();
+  }
+
+  void _loadFirstPage() {
+    _controller?.load(page: 1, pageSize: _pageSize, status: _statusFilter);
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _statusFilter = null;
+      _selectedPaymentReference = null;
+    });
+    _loadFirstPage();
   }
 
   void _setDirty(bool dirty) {
@@ -323,19 +363,18 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     setState(() => _isSubmitting = false);
     if (result is CommandSuccess<Refund>) {
       setState(() {
+        final updatedPayment = selected.copyWith(
+          refundableBalance: (selected.refundableBalance - amount).maxZero(),
+          refunds: [
+            ...selected.refunds,
+            PaymentRefund(amount: amount, reason: reason),
+          ],
+        );
+        _refundUpdates[selected.reference] = updatedPayment;
         _payments = [
           for (final payment in _payments)
-            if (payment.reference == selected.reference)
-              payment.copyWith(
-                refundableBalance: (payment.refundableBalance - amount)
-                    .maxZero(),
-                refunds: [
-                  ...payment.refunds,
-                  PaymentRefund(amount: amount, reason: reason),
-                ],
-              )
-            else
-              payment,
+            if (payment.reference == selected.reference) updatedPayment
+            else payment,
         ];
       });
       return null;
@@ -701,6 +740,33 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                         : SalesStatusTone.warning,
                   ),
                   SizedBox(height: tokens.spacing.medium),
+                  _PaymentsFiltersBar(
+                    searchController: _searchController,
+                    statusFilter: _statusFilter,
+                    pageSize: _pageSize,
+                    isArabic: isArabic,
+                    onSearchChanged: (value) => setState(() {
+                      _searchQuery = value;
+                      _selectedPaymentReference = null;
+                    }),
+                    onStatusChanged: (value) {
+                      setState(() {
+                        _statusFilter = value;
+                        _selectedPaymentReference = null;
+                      });
+                      _loadFirstPage();
+                    },
+                    onPageSizeChanged: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _pageSize = value;
+                        _selectedPaymentReference = null;
+                      });
+                      _loadFirstPage();
+                    },
+                    onReset: _resetFilters,
+                  ),
+                  SizedBox(height: tokens.spacing.small),
                   if (widget.initialPayments == null && _controller != null)
                     BlocBuilder<
                       PaymentsController,
@@ -710,11 +776,15 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                       builder: (context, state) {
                         if (state is PagedLoadingFirstPage<PaymentViewModel>) {
                           return const Center(
-                            child: CircularProgressIndicator(),
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: CircularProgressIndicator(key: ValueKey('payments-loading')),
+                            ),
                           );
                         }
-                        if (state is PagedFailure<PaymentViewModel>) {
+                        if (state is PagedFailure<PaymentViewModel> && state.previousData == null) {
                           return SalesNoticeBanner(
+                            key: const ValueKey('payments-error'),
                             title: isArabic
                                 ? 'تعذر تحميل المدفوعات'
                                 : 'Unable to load payments',
@@ -723,57 +793,146 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             tone: SalesStatusTone.danger,
                           );
                         }
-                        final payments = switch (state) {
+                        final source = switch (state) {
                           PagedSuccess<PaymentViewModel>(:final items) =>
-                            _payments.isNotEmpty
-                                ? _payments
-                                : items
-                                      .map<PaymentRecord>(_paymentFromViewModel)
-                                      .toList(),
-                          PagedEmpty<PaymentViewModel>() =>
-                            const <PaymentRecord>[],
+                            items
+                                .map<PaymentRecord>(_paymentFromViewModel)
+                                .toList(),
+                          PagedEmpty<PaymentViewModel>() => const <PaymentRecord>[],
                           PagedRefreshing<PaymentViewModel>(:final items) =>
-                            items
-                                .map<PaymentRecord>(_paymentFromViewModel)
-                                .toList(),
-                          PagedLoadingNextPage<PaymentViewModel>(
-                            :final items,
-                          ) =>
-                            items
-                                .map<PaymentRecord>(_paymentFromViewModel)
-                                .toList(),
+                            items.map<PaymentRecord>(_paymentFromViewModel).toList(),
+                          PagedLoadingNextPage<PaymentViewModel>(:final items) =>
+                            items.map<PaymentRecord>(_paymentFromViewModel).toList(),
+                          PagedFailure<PaymentViewModel>(:final previousData) =>
+                            previousData?.items.map<PaymentRecord>(_paymentFromViewModel).toList() ?? const <PaymentRecord>[],
                           _ => _payments,
                         };
-                        if (_selectedPaymentReference == null &&
-                            payments.isNotEmpty) {
+                        final withRefunds = source
+                            .map(_mergeRefundUpdate)
+                            .toList(growable: false);
+                        _payments = withRefunds;
+                        final visible = _visiblePayments(withRefunds);
+                        if ((_selectedPaymentReference == null ||
+                                !visible.any(
+                                  (payment) =>
+                                      payment.reference ==
+                                      _selectedPaymentReference,
+                                )) &&
+                            visible.isNotEmpty) {
                           WidgetsBinding.instance.addPostFrameCallback((_) {
                             if (!mounted) return;
                             setState(() {
-                              _payments = payments;
-                              _selectedPaymentReference =
-                                  payments.first.reference;
+                              _selectedPaymentReference = visible.first.reference;
                             });
                           });
                         }
-                        return _PaymentHistory(
-                          payments: payments,
-                          selectedReference: _selectedPaymentReference,
-                          isArabic: isArabic,
-                          onSelected: (payment) => setState(() {
-                            _selectedPaymentReference = payment.reference;
-                          }),
+                        final pageInfo = switch (state) {
+                          PagedSuccess<PaymentViewModel>() => (page: state.page, pageSize: state.pageSize, total: state.total),
+                          PagedLoadingNextPage<PaymentViewModel>() => (page: state.page, pageSize: state.pageSize, total: state.total),
+                          PagedRefreshing<PaymentViewModel>() => (page: state.page, pageSize: state.pageSize, total: state.total),
+                          PagedFailure<PaymentViewModel>(:final previousData) => previousData == null ? null : (page: previousData.page, pageSize: previousData.pageSize, total: previousData.total),
+                          _ => null,
+                        };
+                        final noResults = source.isEmpty
+                            ? _hasActiveFilters
+                            : visible.isEmpty && _hasActiveFilters;
+                        final empty = source.isEmpty && !_hasActiveFilters;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (state is PagedFailure<PaymentViewModel>)
+                              Padding(
+                                padding: EdgeInsets.only(bottom: tokens.spacing.small),
+                                child: SalesNoticeBanner(
+                                  key: const ValueKey('payments-page-error'),
+                                  title: isArabic ? 'تعذر تحديث القائمة' : 'Could not refresh list',
+                                  message: _formatPaymentError(state.error),
+                                  tone: SalesStatusTone.danger,
+                                ),
+                              ),
+                            if (empty)
+                              SalesNoticeBanner(
+                                key: const ValueKey('payments-empty'),
+                                title: isArabic ? 'لا توجد مدفوعات بعد' : 'No payments yet',
+                                message: isArabic ? 'ستظهر المدفوعات المسجلة هنا.' : 'Recorded payments will appear here.',
+                                tone: SalesStatusTone.info,
+                              )
+                            else if (noResults)
+                              SalesNoticeBanner(
+                                key: const ValueKey('payments-no-results'),
+                                title: isArabic ? 'لا توجد نتائج مطابقة' : 'No matching payments',
+                                message: isArabic
+                                    ? 'لا توجد مدفوعات تطابق عوامل التصفية الحالية. البحث النصي يطابق الصفحة الحالية فقط.'
+                                    : 'No payments match current filters. Text search matches the current page only.',
+                                tone: SalesStatusTone.warning,
+                                action: TextButton(
+                                  key: const ValueKey('payments-reset-filters'),
+                                  onPressed: _resetFilters,
+                                  child: Text(isArabic ? 'إعادة تعيين عوامل التصفية' : 'Reset filters'),
+                                ),
+                              )
+                            else
+                              _PaymentHistory(
+                                payments: visible,
+                                selectedReference: _selectedPaymentReference,
+                                isArabic: isArabic,
+                                onSelected: (payment) => setState(() {
+                                  _selectedPaymentReference = payment.reference;
+                                }),
+                              ),
+                            if (pageInfo != null) ...[
+                              SizedBox(height: tokens.spacing.small),
+                              _PaymentsPaginationBar(
+                                page: pageInfo.page,
+                                pageSize: pageInfo.pageSize,
+                                total: pageInfo.total,
+                                isArabic: isArabic,
+                                isLoading: state is PagedLoadingNextPage<PaymentViewModel>,
+                                onPrevious: _controller?.loadPreviousPage,
+                                onNext: _controller?.loadNextPage,
+                              ),
+                            ],
+                          ],
                         );
                       },
                     )
                   else
-                    _PaymentHistory(
-                      payments: _payments,
-                      selectedReference: _selectedPaymentReference,
-                      isArabic: isArabic,
-                      onSelected: (payment) => setState(() {
-                        _selectedPaymentReference = payment.reference;
-                      }),
-                    ),
+                    Builder(builder: (context) {
+                      final visible = _visiblePayments(_payments);
+                      final noResults = _payments.isEmpty ? _hasActiveFilters : visible.isEmpty && _hasActiveFilters;
+                      final empty = _payments.isEmpty && !_hasActiveFilters;
+                      if (empty) {
+                        return SalesNoticeBanner(
+                          key: const ValueKey('payments-empty'),
+                          title: isArabic ? 'لا توجد مدفوعات بعد' : 'No payments yet',
+                          message: isArabic ? 'ستظهر المدفوعات المسجلة هنا.' : 'Recorded payments will appear here.',
+                          tone: SalesStatusTone.info,
+                        );
+                      }
+                      if (noResults) {
+                        return SalesNoticeBanner(
+                          key: const ValueKey('payments-no-results'),
+                          title: isArabic ? 'لا توجد نتائج مطابقة' : 'No matching payments',
+                          message: isArabic
+                              ? 'لا توجد مدفوعات تطابق عوامل التصفية الحالية. البحث النصي يطابق الصفحة الحالية فقط.'
+                              : 'No payments match current filters. Text search matches the current page only.',
+                          tone: SalesStatusTone.warning,
+                          action: TextButton(
+                            key: const ValueKey('payments-reset-filters'),
+                            onPressed: _resetFilters,
+                            child: Text(isArabic ? 'إعادة تعيين عوامل التصفية' : 'Reset filters'),
+                          ),
+                        );
+                      }
+                      return _PaymentHistory(
+                        payments: visible,
+                        selectedReference: _selectedPaymentReference,
+                        isArabic: isArabic,
+                        onSelected: (payment) => setState(() {
+                          _selectedPaymentReference = payment.reference;
+                        }),
+                      );
+                    }),
                   SizedBox(height: tokens.spacing.medium),
                   Wrap(
                     spacing: tokens.spacing.small,
@@ -841,6 +1000,147 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PaymentsFiltersBar extends StatelessWidget {
+  const _PaymentsFiltersBar({
+    required this.searchController,
+    required this.statusFilter,
+    required this.pageSize,
+    required this.isArabic,
+    required this.onSearchChanged,
+    required this.onStatusChanged,
+    required this.onPageSizeChanged,
+    required this.onReset,
+  });
+
+  final TextEditingController searchController;
+  final String? statusFilter;
+  final int pageSize;
+  final bool isArabic;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String?> onStatusChanged;
+  final ValueChanged<int?> onPageSizeChanged;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SalesThemeTokens.of(context);
+    return Wrap(
+      spacing: tokens.spacing.small,
+      runSpacing: tokens.spacing.small,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: 280,
+          child: TextField(
+            key: const ValueKey('payments-search'),
+            controller: searchController,
+            onChanged: onSearchChanged,
+            decoration: InputDecoration(
+              labelText: isArabic
+                  ? 'بحث الصفحة الحالية (مرجع/عميل)'
+                  : 'Search current page (ref/customer)',
+              prefixIcon: const Icon(Icons.search),
+              isDense: true,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 380,
+          child: DropdownButtonFormField<String?>(
+            key: const ValueKey('payments-status-filter'),
+            initialValue: statusFilter,
+            isDense: true,
+            decoration: InputDecoration(
+              labelText: isArabic ? 'الحالة' : 'Status',
+              isDense: true,
+            ),
+            items: [
+              DropdownMenuItem<String?>(value: null, child: Text(isArabic ? 'كل الحالات' : 'All statuses')),
+              DropdownMenuItem<String?>(value: 'PENDING', child: Text(isArabic ? 'قيد الانتظار' : 'Pending')),
+              DropdownMenuItem<String?>(value: 'ALLOCATED', child: Text(isArabic ? 'مخصص' : 'Allocated')),
+              DropdownMenuItem<String?>(value: 'COMPLETED', child: Text(isArabic ? 'مكتمل' : 'Completed')),
+              DropdownMenuItem<String?>(value: 'CANCELLED', child: Text(isArabic ? 'ملغى' : 'Cancelled')),
+            ],
+            onChanged: onStatusChanged,
+          ),
+        ),
+        SizedBox(
+          width: 140,
+          child: DropdownButtonFormField<int>(
+            key: const ValueKey('payments-page-size'),
+            initialValue: pageSize,
+            isDense: true,
+            decoration: InputDecoration(labelText: isArabic ? 'حجم الصفحة' : 'Page size', isDense: true),
+            items: const [10, 20, 50]
+                .map((v) => DropdownMenuItem<int>(value: v, child: Text('$v')))
+                .toList(),
+            onChanged: onPageSizeChanged,
+          ),
+        ),
+        TextButton.icon(
+          key: const ValueKey('payments-reset-filters'),
+          onPressed: onReset,
+          icon: const Icon(Icons.filter_alt_off_outlined),
+          label: Text(isArabic ? 'إعادة تعيين' : 'Reset filters'),
+        ),
+      ],
+    );
+  }
+}
+
+class _PaymentsPaginationBar extends StatelessWidget {
+  const _PaymentsPaginationBar({
+    required this.page,
+    required this.pageSize,
+    required this.total,
+    required this.isArabic,
+    required this.isLoading,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final int pageSize;
+  final int total;
+  final bool isArabic;
+  final bool isLoading;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final totalPages = total == 0 ? 1 : ((total - 1) ~/ pageSize) + 1;
+    final canPrev = page > 1 && !isLoading;
+    final canNext = page < totalPages && !isLoading;
+    return Row(
+      children: [
+        OutlinedButton(
+          key: const ValueKey('payments-prev-page'),
+          onPressed: canPrev ? onPrevious : null,
+          child: Text(isArabic ? 'السابق' : 'Previous'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          key: const ValueKey('payments-next-page'),
+          onPressed: canNext ? onNext : null,
+          child: Text(isArabic ? 'التالي' : 'Next'),
+        ),
+        const SizedBox(width: 12),
+        if (isLoading)
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        if (isLoading) const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            isArabic ? 'صفحة $page من $totalPages · الإجمالي $total' : 'Page $page of $totalPages · Total $total',
+            key: const ValueKey('payments-page-indicator'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
     );
   }
 }

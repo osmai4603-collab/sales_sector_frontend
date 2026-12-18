@@ -20,6 +20,7 @@ import 'order_approvals_panel.dart';
 import 'order_lines_table.dart';
 import 'order_models.dart';
 import 'order_status_strip.dart';
+import '../pricing/pricing_draft_context.dart';
 
 typedef SalesOrderApprovalHandler =
     void Function(SalesOrderData order, SalesOrderApprovalData approval);
@@ -29,6 +30,8 @@ class SalesOrdersScreen extends StatefulWidget {
   const SalesOrdersScreen({
     super.key,
     this.initialOrderId,
+    this.initialCustomerId,
+    this.initialDraft,
     this.order,
     this.currentUserId = '',
     this.controller,
@@ -39,6 +42,12 @@ class SalesOrdersScreen extends StatefulWidget {
 
   /// Optional `order_id` query parameter to select an order when routing here.
   final String? initialOrderId;
+
+  /// Optional `customer_id` query parameter used as context/prefill.
+  final String? initialCustomerId;
+
+  /// Optional in-memory pricing draft passed via router extra.
+  final PricingDraftContext? initialDraft;
   final SalesOrderData? order;
   final String currentUserId;
   final OrdersController? controller;
@@ -58,13 +67,25 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
   bool? _actionSucceeded;
   bool _commandInProgress = false;
 
+  late final TextEditingController _searchController;
+  int _pageSize = 20;
+  String? _statusFilter;
+  String _searchQuery = '';
+  bool _loadingRequestedOrder = false;
+  bool _initialOrderMissing = false;
+  String? _initialOrderError;
+
   @override
   void initState() {
     super.initState();
     _order = widget.order;
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? sl<OrdersController>();
-    if (widget.order == null) _controller.load();
+    _searchController = TextEditingController();
+    if (widget.order == null) {
+      _loadOrderPage();
+      _loadRequestedOrder(widget.initialOrderId);
+    }
   }
 
   @override
@@ -75,11 +96,101 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
       _order = widget.order;
       _actionFeedback = null;
       _actionSucceeded = null;
+      _initialOrderMissing = false;
+      _initialOrderError = null;
+      if (widget.order == null) {
+        _loadOrderPage();
+        _loadRequestedOrder(widget.initialOrderId);
+      }
     }
+  }
+
+  Future<void> _loadRequestedOrder(String? value) async {
+    final requestedId = value?.trim();
+    if (requestedId == null || requestedId.isEmpty) {
+      setState(() {
+        _loadingRequestedOrder = false;
+        _initialOrderMissing = false;
+        _initialOrderError = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _loadingRequestedOrder = true;
+      _initialOrderMissing = false;
+      _initialOrderError = null;
+      _order = null;
+    });
+    await _controller.get(requestedId);
+    if (!mounted) return;
+    final detail = _controller.detailState;
+    setState(() {
+      _loadingRequestedOrder = false;
+      if (detail is AsyncSuccess<SalesOrderViewModel> &&
+          detail.data.id.toLowerCase() == requestedId.toLowerCase()) {
+        _order = _fromViewModel(detail.data);
+      } else if (detail is AsyncFailure<SalesOrderViewModel> &&
+          detail.error.statusCode == 404) {
+        _initialOrderMissing = true;
+      } else if (detail is AsyncFailure<SalesOrderViewModel>) {
+        _initialOrderError = _formatError(detail.error);
+      } else {
+        _initialOrderMissing = true;
+      }
+    });
+  }
+
+  void _loadOrderPage() {
+    _controller.load(page: 1, pageSize: _pageSize, status: _statusFilter);
+  }
+
+  void _selectOrder(SalesOrderViewModel order) {
+    if (GoRouter.maybeOf(context) != null) {
+      final customerId = widget.initialCustomerId?.trim();
+      context.go(
+        Uri(
+          path: '/orders',
+          queryParameters: {
+            'order_id': order.id,
+            if (customerId != null && customerId.isNotEmpty)
+              'customer_id': customerId,
+          },
+        ).toString(),
+      );
+      return;
+    }
+    setState(() {
+      _order = _fromViewModel(order);
+      _initialOrderMissing = false;
+      _initialOrderError = null;
+    });
+  }
+
+  List<SalesOrderViewModel> _visibleOrders(
+    PagedState<SalesOrderViewModel> state,
+  ) {
+    final items = switch (state) {
+      PagedSuccess<SalesOrderViewModel>() => state.items,
+      PagedLoadingNextPage<SalesOrderViewModel>() => state.items,
+      PagedFailure<SalesOrderViewModel>(:final previousData) =>
+        previousData?.items ?? const <SalesOrderViewModel>[],
+      _ => const <SalesOrderViewModel>[],
+    };
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return items;
+    return items
+        .where(
+          (item) =>
+              item.orderNumber.toLowerCase().contains(query) ||
+              item.id.toLowerCase().contains(query),
+        )
+        .toList(growable: false);
   }
 
   @override
   void dispose() {
+    _searchController.dispose();
     if (_ownsController) _controller.close();
     super.dispose();
   }
@@ -177,9 +288,21 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
   }
 
   Future<void> _createOrder() async {
+    final draft = widget.initialDraft;
+    final initialCustomerId = (widget.initialCustomerId ?? draft?.customerId)
+        ?.trim();
+    final initialLines = draft?.lines ?? const <PricingDraftLine>[];
     final input = await showDialog<SalesOrderViewModel>(
       context: context,
-      builder: (dialogContext) => const _CreateOrderDialog(),
+      builder: (dialogContext) => _CreateOrderDialog(
+        initialCustomerId:
+            (initialCustomerId == null || initialCustomerId.isEmpty)
+            ? null
+            : initialCustomerId,
+        initialCurrency: draft?.currency,
+        initialLines: initialLines,
+        pricingResult: draft?.result,
+      ),
     );
     if (input == null) return;
     await _runCommand(
@@ -283,36 +406,156 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
     return BlocBuilder<OrdersController, PagedState<SalesOrderViewModel>>(
       bloc: _controller,
       builder: (context, state) {
+        final requestedId = widget.initialOrderId?.trim();
         SalesOrderData? order = _order;
-        if (order == null && state is PagedSuccess<SalesOrderViewModel>) {
+        if (order == null &&
+            (requestedId == null || requestedId.isEmpty) &&
+            state is PagedSuccess<SalesOrderViewModel>) {
           final items = state.items;
-          final selected = widget.initialOrderId == null
-              ? (items.isEmpty ? null : items.first)
-              : items.cast<SalesOrderViewModel?>().firstWhere(
-                  (item) => item?.id == widget.initialOrderId,
-                  orElse: () => items.isEmpty ? null : items.first,
-                );
+          final selected = items.isEmpty ? null : items.first;
           if (selected != null) order = _fromViewModel(selected);
+        }
+
+        if (_initialOrderMissing &&
+            requestedId != null &&
+            requestedId.isNotEmpty) {
+          return SafeArea(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(tokens.spacing.large),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(tokens.spacing.medium),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SalesNoticeBanner(
+                            title: isArabic
+                                ? 'أمر البيع غير موجود'
+                                : 'Sales order not found',
+                            message: isArabic
+                                ? 'لم يتم العثور على أمر البيع المطلوب.\nالمعرّف: $requestedId'
+                                : 'The requested sales order was not found.\nID: $requestedId',
+                            tone: SalesStatusTone.warning,
+                          ),
+                          SizedBox(height: tokens.spacing.medium),
+                          Wrap(
+                            spacing: tokens.spacing.small,
+                            runSpacing: tokens.spacing.small,
+                            children: [
+                              FilledButton.icon(
+                                key: const ValueKey(
+                                  'orders-clear-missing-filter',
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _initialOrderMissing = false;
+                                    _order = null;
+                                  });
+                                  if (GoRouter.maybeOf(context) != null) {
+                                    final customerId = widget.initialCustomerId
+                                        ?.trim();
+                                    context.go(
+                                      Uri(
+                                        path: '/orders',
+                                        queryParameters: {
+                                          if (customerId != null &&
+                                              customerId.isNotEmpty)
+                                            'customer_id': customerId,
+                                        },
+                                      ).toString(),
+                                    );
+                                  } else {
+                                    _loadOrderPage();
+                                  }
+                                },
+                                icon: const Icon(Icons.list_alt_outlined),
+                                label: Text(
+                                  isArabic
+                                      ? 'عرض قائمة الأوامر'
+                                      : 'Back to orders list',
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  _loadRequestedOrder(widget.initialOrderId);
+                                },
+                                icon: const Icon(Icons.refresh),
+                                label: Text(
+                                  isArabic ? 'إعادة التحميل' : 'Reload',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        if (_initialOrderError != null &&
+            requestedId != null &&
+            requestedId.isNotEmpty) {
+          return SafeArea(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(tokens.spacing.large),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SalesNoticeBanner(
+                      title: isArabic
+                          ? 'تعذر تحميل أمر البيع'
+                          : 'Unable to load sales order',
+                      message: _initialOrderError!,
+                      tone: SalesStatusTone.danger,
+                    ),
+                    SizedBox(height: tokens.spacing.medium),
+                    OutlinedButton(
+                      key: const ValueKey('orders-retry-requested-order'),
+                      onPressed: () =>
+                          _loadRequestedOrder(widget.initialOrderId),
+                      child: Text(isArabic ? 'إعادة المحاولة' : 'Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        if (_loadingRequestedOrder) {
+          return const SafeArea(
+            child: Center(child: CircularProgressIndicator()),
+          );
         }
 
         if (order == null) {
           return SafeArea(
-            child: Center(
-              child: state is PagedLoadingFirstPage
-                  ? const CircularProgressIndicator()
-                  : state is PagedFailure
-                  ? SalesNoticeBanner(
-                      title: isArabic
-                          ? 'تعذر تحميل أوامر البيع'
-                          : 'Unable to load sales orders',
-                      message: _formatError(
-                        (state as PagedFailure<SalesOrderViewModel>).error,
-                      ),
-                      tone: SalesStatusTone.danger,
-                    )
-                  : Text(
-                      isArabic ? 'لا توجد أوامر بيع' : 'No sales orders found',
+            child: Padding(
+              padding: EdgeInsets.all(tokens.spacing.medium),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ScreenHeading(
+                    isArabic: isArabic,
+                    onCreate: _createOrder,
+                  ),
+                  SizedBox(height: tokens.spacing.medium),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: _buildOrdersBrowser(state, '', isArabic),
                     ),
+                  ),
+                ],
+              ),
             ),
           );
         }
@@ -352,6 +595,14 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
                           onCreate: _createOrder,
                         ),
                         SizedBox(height: tokens.spacing.medium),
+                        if (widget.order == null)
+                          _buildOrdersBrowser(
+                            state,
+                            displayOrder.id,
+                            isArabic,
+                          ),
+                        if (widget.order == null)
+                          SizedBox(height: tokens.spacing.medium),
                         OrderStatusStrip(order: displayOrder),
                         if (displayOrder.creditBlocked) ...[
                           SizedBox(height: tokens.spacing.medium),
@@ -422,6 +673,228 @@ class _SalesOrdersScreenState extends State<SalesOrdersScreen> {
     );
   }
 
+  Widget _buildOrdersBrowser(
+    PagedState<SalesOrderViewModel> state,
+    String selectedId,
+    bool isArabic,
+  ) {
+    final tokens = SalesThemeTokens.of(context);
+    final visible = _visibleOrders(state);
+    final pageInfo = switch (state) {
+      PagedSuccess<SalesOrderViewModel>() => (
+        page: state.page,
+        pageSize: state.pageSize,
+        total: state.total,
+      ),
+      PagedLoadingNextPage<SalesOrderViewModel>() => (
+        page: state.page,
+        pageSize: state.pageSize,
+        total: state.total,
+      ),
+      PagedFailure<SalesOrderViewModel>(:final previousData)
+        when previousData != null =>
+        (
+          page: previousData.page,
+          pageSize: previousData.pageSize,
+          total: previousData.total,
+        ),
+      _ => null,
+    };
+    final hasFilters = _searchQuery.trim().isNotEmpty || _statusFilter != null;
+    final isLoading = state is PagedLoadingNextPage<SalesOrderViewModel>;
+    final totalPages = pageInfo == null || pageInfo.total == 0
+        ? 1
+        : ((pageInfo.total - 1) ~/ pageInfo.pageSize) + 1;
+
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(tokens.spacing.medium),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isArabic ? 'أوامر البيع' : 'Sales orders',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            SizedBox(height: tokens.spacing.small),
+            Wrap(
+              spacing: tokens.spacing.small,
+              runSpacing: tokens.spacing.small,
+              children: [
+                SizedBox(
+                  width: 320,
+                  child: TextField(
+                    key: const ValueKey('orders-search'),
+                    controller: _searchController,
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                        if (_order != null &&
+                            !value.isEmpty &&
+                            !_order!.orderNumber.toLowerCase().contains(
+                              value.trim().toLowerCase(),
+                            ) &&
+                            !_order!.id.toLowerCase().contains(
+                              value.trim().toLowerCase(),
+                            )) {
+                          _order = null;
+                        }
+                      });
+                    },
+                    decoration: InputDecoration(
+                      labelText: isArabic
+                          ? 'بحث في الصفحة الحالية (رقم الأمر)'
+                          : 'Search current page (order number)',
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 220,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _statusFilter ?? '',
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: isArabic ? 'الحالة' : 'Status',
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(isArabic ? 'كل الحالات' : 'All statuses'),
+                      ),
+                      for (final status in const [
+                        'pending',
+                        'confirmed',
+                        'cancelled',
+                      ])
+                        DropdownMenuItem(
+                          value: status,
+                          child: Text(status),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _statusFilter = value == null || value.isEmpty
+                            ? null
+                            : value;
+                        _order = null;
+                      });
+                      _loadOrderPage();
+                    },
+                  ),
+                ),
+                if (hasFilters)
+                  TextButton(
+                    key: const ValueKey('orders-reset-filters'),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _searchQuery = '';
+                        _statusFilter = null;
+                        _order = null;
+                      });
+                      _loadOrderPage();
+                    },
+                    child: Text(isArabic ? 'إعادة تعيين' : 'Reset filters'),
+                  ),
+              ],
+            ),
+            if (state is PagedFailure<SalesOrderViewModel> &&
+                state.previousData != null)
+              Padding(
+                padding: EdgeInsets.only(top: tokens.spacing.small),
+                child: SalesNoticeBanner(
+                  title: isArabic
+                      ? 'تعذر تحديث القائمة'
+                      : 'Could not refresh orders',
+                  message: _formatError(state.error),
+                  tone: SalesStatusTone.danger,
+                ),
+              ),
+            if (state is PagedLoadingFirstPage<SalesOrderViewModel>)
+              const LinearProgressIndicator(
+                key: ValueKey('orders-loading'),
+              ),
+            if (state is PagedFailure<SalesOrderViewModel> &&
+                state.previousData == null)
+              Padding(
+                padding: EdgeInsets.only(top: tokens.spacing.small),
+                child: SalesNoticeBanner(
+                  title: isArabic
+                      ? 'تعذر تحميل أوامر البيع'
+                      : 'Unable to load sales orders',
+                  message: _formatError(state.error),
+                  tone: SalesStatusTone.danger,
+                  action: TextButton(
+                    key: const ValueKey('orders-retry-list'),
+                    onPressed: _loadOrderPage,
+                    child: Text(isArabic ? 'إعادة المحاولة' : 'Retry'),
+                  ),
+                ),
+              ),
+            if (visible.isEmpty)
+              Padding(
+                padding: EdgeInsets.all(tokens.spacing.medium),
+                child: Text(
+                  hasFilters
+                      ? (isArabic
+                            ? 'لا توجد أوامر مطابقة في الصفحة الحالية.'
+                            : 'No orders match on the current page.')
+                      : (isArabic
+                            ? 'لا توجد أوامر بيع.'
+                            : 'No sales orders.'),
+                  key: ValueKey(
+                    hasFilters ? 'orders-no-results' : 'orders-empty',
+                  ),
+                ),
+              )
+            else
+              for (final item in visible)
+                ListTile(
+                  key: ValueKey('orders-list-${item.id}'),
+                  selected: item.id == selectedId,
+                  title: Text(
+                    item.orderNumber.isEmpty ? item.id : item.orderNumber,
+                    textDirection: ui.TextDirection.ltr,
+                  ),
+                  subtitle: Text('${item.customerId} · ${item.orderStatus}'),
+                  onTap: () => _selectOrder(item),
+                ),
+            if (pageInfo != null)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: tokens.spacing.small,
+                runSpacing: tokens.spacing.small,
+                children: [
+                  Text(
+                    isArabic
+                        ? 'صفحة ${pageInfo.page} من $totalPages · الإجمالي ${pageInfo.total}'
+                        : 'Page ${pageInfo.page} of $totalPages · Total ${pageInfo.total}',
+                    key: const ValueKey('orders-page-indicator'),
+                  ),
+                  OutlinedButton(
+                    key: const ValueKey('orders-previous-page'),
+                    onPressed: pageInfo.page > 1 && !isLoading
+                        ? _controller.loadPreviousPage
+                        : null,
+                    child: Text(isArabic ? 'السابق' : 'Previous'),
+                  ),
+                  OutlinedButton(
+                    key: const ValueKey('orders-next-page'),
+                    onPressed: pageInfo.page < totalPages && !isLoading
+                        ? _controller.loadNextPage
+                        : null,
+                    child: Text(isArabic ? 'التالي' : 'Next'),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _goToDelivery(BuildContext context, SalesOrderData order) {
     final uri = Uri(
       path: '/deliveries/new',
@@ -487,18 +960,58 @@ class _ScreenHeading extends StatelessWidget {
 }
 
 class _CreateOrderDialog extends StatefulWidget {
-  const _CreateOrderDialog();
+  const _CreateOrderDialog({
+    this.initialCustomerId,
+    this.initialCurrency,
+    this.initialLines = const [],
+    this.pricingResult,
+  });
+
+  final String? initialCustomerId;
+  final String? initialCurrency;
+  final List<PricingDraftLine> initialLines;
+  final PricingBreakdownViewModel? pricingResult;
 
   @override
   State<_CreateOrderDialog> createState() => _CreateOrderDialogState();
 }
 
 class _CreateOrderDialogState extends State<_CreateOrderDialog> {
-  final _customerId = TextEditingController(text: 'customer-001');
-  final _productId = TextEditingController(text: 'SKU-1042');
-  final _quantity = TextEditingController(text: '1');
-  final _unitPrice = TextEditingController(text: '100');
-  final _currency = TextEditingController(text: 'YER');
+  late final TextEditingController _customerId;
+  late final TextEditingController _productId;
+  late final TextEditingController _quantity;
+  late final TextEditingController _unitPrice;
+  late final TextEditingController _currency;
+
+  @override
+  void initState() {
+    super.initState();
+    final currency = (widget.initialCurrency ?? 'YER').trim().toUpperCase();
+    final places = CurrencyPlaces.placesFor(
+      currency.isEmpty ? 'YER' : currency,
+    );
+    _customerId = TextEditingController(
+      text: widget.initialCustomerId ?? '',
+    );
+    final firstLine = widget.initialLines.isEmpty
+        ? null
+        : widget.initialLines.first;
+    _productId = TextEditingController(
+      text: firstLine?.productId ?? '',
+    );
+    _quantity = TextEditingController(
+      text: (firstLine?.quantity ?? DecimalMoney.parse('1', places: places))
+          .toPlainString(),
+    );
+    _unitPrice = TextEditingController(
+      text:
+          (firstLine?.unitPrice ?? DecimalMoney.zero(places: places))
+              .toPlainString(),
+    );
+    _currency = TextEditingController(
+      text: currency.isEmpty ? 'YER' : currency,
+    );
+  }
 
   @override
   void dispose() {
@@ -552,6 +1065,18 @@ class _CreateOrderDialogState extends State<_CreateOrderDialog> {
                 ),
                 decoration: const InputDecoration(labelText: 'Unit price'),
               ),
+              if (widget.initialLines.length > 1)
+                for (final line in widget.initialLines.skip(1))
+                  ListTile(
+                    dense: true,
+                    title: Text(line.name.isEmpty ? line.productId : line.name),
+                    subtitle: Text(
+                      '${line.quantity.toPlainString()} × ${line.unitPrice.toPlainString()} ${_currency.text}',
+                    ),
+                    trailing: Text(
+                      '${line.lineDiscountPct.toPlainString()}% / ${line.taxRate.toPlainString()}%',
+                    ),
+                  ),
             ],
           ),
         ),
@@ -573,16 +1098,88 @@ class _CreateOrderDialogState extends State<_CreateOrderDialog> {
             final netAmount = quantity
                 .multiply(unitPrice)
                 .roundToPlaces(places);
+            final pricingResult = widget.pricingResult;
+            var resultMatchesDraft =
+                pricingResult != null &&
+                widget.initialLines.isNotEmpty &&
+                pricingResult.lines.length == widget.initialLines.length;
+            if (resultMatchesDraft) {
+              final pricedResult = pricingResult;
+              for (var index = 0; index < widget.initialLines.length; index++) {
+                final draftLine = widget.initialLines[index];
+                final pricedLine = pricedResult.lines[index];
+                final lineProductId = index == 0
+                    ? _productId.text.trim()
+                    : draftLine.productId;
+                final lineQuantity = index == 0 ? quantity : draftLine.quantity;
+                final linePrice = index == 0
+                    ? unitPrice
+                    : draftLine.unitPrice;
+                if (pricedLine.productId != lineProductId ||
+                    pricedLine.quantity != lineQuantity ||
+                    pricedLine.unitPrice != linePrice) {
+                  resultMatchesDraft = false;
+                  break;
+                }
+              }
+            }
             final line = OrderLineViewModel(
               productId: _productId.text.trim(),
               orderedQuantity: quantity,
               deliveredQuantity: DecimalMoney.zero(places: places),
               invoicedQuantity: DecimalMoney.zero(places: places),
               unitPrice: unitPrice,
-              lineDiscountPct: DecimalMoney.zero(places: places),
-              taxRate: DecimalMoney.zero(places: places),
-              netAmount: netAmount,
+              lineDiscountPct: widget.initialLines.isEmpty
+                  ? DecimalMoney.zero(places: places)
+                  : widget.initialLines.first.lineDiscountPct,
+              taxRate: widget.initialLines.isEmpty
+                  ? DecimalMoney.zero(places: places)
+                  : widget.initialLines.first.taxRate,
+              netAmount: resultMatchesDraft
+                  ? pricingResult!.lines.first.net.roundToPlaces(places)
+                  : netAmount,
             );
+            final lines = <OrderLineViewModel>[line];
+            for (var index = 1; index < widget.initialLines.length; index++) {
+              final draftLine = widget.initialLines[index];
+              final pricedLine = resultMatchesDraft
+                  ? pricingResult!.lines[index]
+                  : null;
+              lines.add(
+                OrderLineViewModel(
+                  productId: draftLine.productId,
+                  orderedQuantity: draftLine.quantity,
+                  deliveredQuantity: DecimalMoney.zero(places: places),
+                  invoicedQuantity: DecimalMoney.zero(places: places),
+                  unitPrice: draftLine.unitPrice,
+                  lineDiscountPct: draftLine.lineDiscountPct,
+                  taxRate: draftLine.taxRate,
+                  netAmount:
+                      pricedLine?.net.roundToPlaces(places) ??
+                      draftLine.quantity
+                          .multiply(draftLine.unitPrice)
+                          .roundToPlaces(places),
+                ),
+              );
+            }
+            final subtotal = resultMatchesDraft
+                ? pricingResult!.subtotal.roundToPlaces(places)
+                :
+                lines.fold(
+                  DecimalMoney.zero(places: places),
+                  (total, item) => total + item.netAmount,
+                );
+            final discountTotal = resultMatchesDraft
+                ? (pricingResult!.lineDiscountTotal +
+                      pricingResult.documentDiscountTotal)
+                    .roundToPlaces(places)
+                : DecimalMoney.zero(places: places);
+            final taxTotal = resultMatchesDraft
+                ? pricingResult!.taxTotal.roundToPlaces(places)
+                : DecimalMoney.zero(places: places);
+            final total = resultMatchesDraft
+                ? pricingResult!.total.roundToPlaces(places)
+                : (subtotal - discountTotal + taxTotal).roundToPlaces(places);
             Navigator.of(context).pop(
               SalesOrderViewModel(
                 id: '',
@@ -595,11 +1192,11 @@ class _CreateOrderDialogState extends State<_CreateOrderDialog> {
                 paymentStatus: PaymentStatus.unpaid,
                 invoicingPolicy: InvoicingPolicy.delivered,
                 version: 1,
-                subtotal: netAmount,
-                discountTotal: DecimalMoney.zero(places: places),
-                taxTotal: DecimalMoney.zero(places: places),
-                total: netAmount,
-                lines: [line],
+                subtotal: subtotal,
+                discountTotal: discountTotal,
+                taxTotal: taxTotal,
+                total: total,
+                lines: lines,
                 approvals: const [],
                 snapshotLocked: false,
               ),

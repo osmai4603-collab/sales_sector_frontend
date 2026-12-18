@@ -86,6 +86,63 @@ class QuotationsController
     customerId: customerId,
   );
 
+  Future<void> loadNextPage() async {
+    final current = switch (state) {
+      PagedSuccess<QuotationViewModel> value => value,
+      PagedFailure<QuotationViewModel> value => value.previousData,
+      _ => null,
+    };
+    if (current == null ||
+        current.page * current.pageSize >= current.total) {
+      return;
+    }
+
+    emit(
+      PagedLoadingNextPage<QuotationViewModel>(
+        items: current.items,
+        page: current.page,
+        pageSize: current.pageSize,
+        total: current.total,
+      ),
+    );
+    final result = await _repository.list(
+      page: current.page + 1,
+      pageSize: current.pageSize,
+      query: _query,
+      status: _status,
+      customerId: _customerId,
+    );
+    if (isClosed) return;
+    if (result.isSuccess) {
+      emit(
+        PagedSuccess<QuotationViewModel>(
+          items: result.data.items.map(QuotationsMapper.fromApi).toList(),
+          page: result.data.page,
+          pageSize: result.data.pageSize,
+          total: result.data.total,
+        ),
+      );
+    } else {
+      emit(PagedFailure<QuotationViewModel>(result.error, previousData: current));
+    }
+  }
+
+  Future<void> loadPreviousPage() async {
+    final current = switch (state) {
+      PagedSuccess<QuotationViewModel> value => value,
+      PagedFailure<QuotationViewModel> value => value.previousData,
+      _ => null,
+    };
+    if (current == null || current.page <= 1) return;
+    await load(
+      page: current.page - 1,
+      pageSize: current.pageSize,
+      query: _query,
+      status: _status,
+      customerId: _customerId,
+    );
+  }
+
   Future<void> get(String id) async {
     detailState = const AsyncLoading<QuotationViewModel>();
     final result = await _repository.get(id);

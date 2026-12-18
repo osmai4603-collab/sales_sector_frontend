@@ -37,7 +37,7 @@ Sales Workspace (Tenant + Company scoped via JWT)
 | `SCR-007` | Delivery Recording | تسجيل تسليم جزئي/كلي لأمر مؤكد | `ACT-002` | سياق أمر مؤكد | `Delivery`, Record Delivery | Form, Over-delivery Error, Recorded (Immutable) | `WF-006` | Must / `REL-002` | `EVD-011` |
 | `SCR-008` | Invoicing & Adjustment Notes | إنشاء فاتورة، اعتمادها (SoD)، وإصدار إشعار دائن/مدين | `ACT-001`, `ACT-002` | الفواتير | `SalesInvoice`, `CreditNote`, `DebitNote`, Approve | Draft, Posted (Immutable), Accounting Pending, SoD Error | `WF-007` | Must / `REL-002` | `EVD-012` |
 | `SCR-009` | Payments, Allocation & Refunds | تسجيل دفعة/مقدمة، تخصيصها على فاتورة، واسترداد الرصيد | `ACT-002` | المدفوعات | `Payment`, `Refund`, Record, Allocate (Blocked) | Recorded, Allocation Blocked (`GAP-009`), Exceeds Balance | `WF-008` | Must / `REL-003` | `EVD-013` |
-| `SCR-010` | Sales Operations & Aging Reports | عرض ملخص المبيعات والمتأخرات وأعمار الديون | `ACT-001`..`ACT-005` | التقارير | `SalesSummary`, `FulfillmentBacklog`, `CommercialAging[]` | Loading, Empty, Populated, Date Validation Error | `WF-010` | Must / `REL-001` | `EVD-015` |
+| `SCR-010` | Sales Operations & Aging Reports | عرض ملخص المبيعات والمتأخرات وأعمار الديون مع حداثة البيانات | `ACT-001`..`ACT-005` | التقارير | `SalesSummary`, `FulfillmentBacklog`, `CommercialAging[]`, last successful fetch | Loading, Empty, Populated, Date Validation Error, Last Successful Fetch | `WF-010` | Must / `REL-001` | `EVD-015` |
 | `SCR-011` | Sales Returns Lifecycle | طلب إرجاع وتنفيذ الاعتماد/الفحص/الإكمال/الرفض | `ACT-001`, `ACT-002` | المرتجعات | `SalesReturn`, Request, Approve, Inspect, Complete, Reject (Blocked) | Requested, Approved, Inspected, Completed, Reject Blocked (`GAP-008`) | `WF-009` | Should / `REL-003` | `EVD-014` |
 
 ---
@@ -145,11 +145,11 @@ Sales Workspace (Tenant + Company scoped via JWT)
 
 - **Purpose:** متابعة ملخص المبيعات، متأخرات التسليم والفوترة، وأعمار الديون التجارية.
 - **Primary actor:** `ACT-001`..`ACT-005`.
-- **Related workflows / UIRs:** `WF-010` (`UIR-025`..`UIR-027`).
+- **Related workflows / UIRs:** `WF-010` (`UIR-025`..`UIR-027`, `UIR-033`).
 - **Information displayed:** `SalesSummary` (`amount`, `quantity`, `from_date`, `to_date`)، `FulfillmentBacklog` (`pending_deliveries`, `pending_invoices`)، `CommercialAging[]` (`invoice_id`, `open_amount`, `as_of`, `age_days`) (`FLD-043`..`FLD-049`).
 - **Available actions:** تصفية بالتاريخ (`from`, `to` بصيغة `YYYY-MM-DD`)، وترقيم الصفحات (`page`, `page_size` بحد أقصى 200).
 - **Data freshness:** عرض إشعار بأن البيانات تعتمد على إسقاطات محدثة غير متزامن (`sales_report_projections`) مع زر تحديث يدوي.
-- **Acceptance criteria:** `AC-023`..`AC-025`.
+- **Acceptance criteria:** `AC-023`..`AC-025`, `AC-028`.
 
 ### `SCR-011` — Sales Returns Lifecycle
 

@@ -56,6 +56,51 @@ class PaymentsController extends BaseController<PagedState<PaymentViewModel>> {
   Future<void> list({int page = 1, int pageSize = 20, String? status}) =>
       load(page: page, pageSize: pageSize, status: status);
 
+  Future<void> loadNextPage() async {
+    final current = switch (state) {
+      PagedSuccess<PaymentViewModel> value => value,
+      PagedFailure<PaymentViewModel> value => value.previousData,
+      _ => null,
+    };
+    if (current == null || current.items.length >= current.total) return;
+    emit(
+      PagedLoadingNextPage<PaymentViewModel>(
+        items: current.items,
+        page: current.page,
+        pageSize: current.pageSize,
+        total: current.total,
+      ),
+    );
+    final result = await _repository.list(
+      page: current.page + 1,
+      pageSize: current.pageSize,
+      status: _status,
+    );
+    if (isClosed) return;
+    if (result.isSuccess) {
+      emit(
+        PagedSuccess<PaymentViewModel>(
+          items: result.data.items.map(PaymentsMapper.fromApi).toList(),
+          page: result.data.page,
+          pageSize: result.data.pageSize,
+          total: result.data.total,
+        ),
+      );
+    } else {
+      emit(PagedFailure<PaymentViewModel>(result.error, previousData: current));
+    }
+  }
+
+  Future<void> loadPreviousPage() async {
+    final current = switch (state) {
+      PagedSuccess<PaymentViewModel> value => value,
+      PagedFailure<PaymentViewModel> value => value.previousData,
+      _ => null,
+    };
+    if (current == null || current.page <= 1) return;
+    await load(page: current.page - 1, pageSize: current.pageSize, status: _status);
+  }
+
   Future<void> get(String id) async {
     detailState = const AsyncLoading<PaymentViewModel>();
     final result = await _repository.get(id);
