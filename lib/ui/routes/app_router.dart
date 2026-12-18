@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
+import '../../application/features/features.dart';
+import '../../core/di/injection.dart';
 import '../../core/network/session_controller.dart';
 import '../layouts/app_shell.dart';
 import '../state/app_ui_state_controller.dart';
@@ -210,8 +212,10 @@ class AppRouter {
           GoRoute(
             path: AppRoutes.invoices,
             name: AppRouteNames.invoices,
-            builder: (context, state) =>
-                InvoicingScreen(currentUserId: sessionController.scope.userId),
+            builder: (context, state) => InvoicingScreen(
+              currentUserId: sessionController.scope.userId,
+              invoicingController: sl<InvoicingController>(),
+            ),
           ),
           GoRoute(
             path: AppRoutes.payments,

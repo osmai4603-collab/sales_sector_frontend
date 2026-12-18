@@ -75,6 +75,7 @@ class AdjustmentNote {
 class SalesInvoice {
   const SalesInvoice({
     this.id = '',
+    this.customerId = '',
     required this.invoiceNumber,
     required this.orderNumber,
     required this.customerNameEn,
@@ -92,6 +93,7 @@ class SalesInvoice {
   });
 
   final String id;
+  final String customerId;
   final String invoiceNumber;
   final String orderNumber;
   final String customerNameEn;
@@ -130,6 +132,7 @@ class SalesInvoice {
     List<AdjustmentNote>? notes,
   }) => SalesInvoice(
     id: id,
+    customerId: customerId,
     invoiceNumber: invoiceNumber,
     orderNumber: orderNumber,
     customerNameEn: customerNameEn,
@@ -245,6 +248,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
     };
     return SalesInvoice(
       id: invoice.id,
+      customerId: invoice.customerId,
       invoiceNumber: invoice.invoiceNumber?.isNotEmpty == true
           ? invoice.invoiceNumber!
           : invoice.id,
@@ -280,59 +284,34 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
       invoice.id.isEmpty ? null : invoice.id;
 
   void _newDraft() {
-    final number = 'INV-DRAFT-${_invoices.length + 1}';
-    final places = 2;
-    final draft = SalesInvoice(
-      invoiceNumber: number,
-      orderNumber: 'SO-2026-00184',
-      customerNameEn: 'Al-Nukhba Trading & Contracting Co.',
-      customerNameAr: 'شركة النخبة للتجارة والمقاولات',
-      createdBy: widget.currentUserId,
-      commercialStatus: InvoiceCommercialStatus.draft,
-      accountingStatus: InvoiceAccountingStatus.pending,
-      subtotal: DecimalMoney.zero(places: places),
-      taxTotal: DecimalMoney.zero(places: places),
-      grandTotal: DecimalMoney.zero(places: places),
-      currency: 'YER',
-      issueDate: DateTime.now().toIso8601String().substring(0, 10),
-      lines: const [],
-      notes: const [],
-    );
-    setState(() {
-      _invoices = [..._invoices, draft];
-      _selectedIndex = _invoices.length - 1;
-    });
-    widget.onNewDraft?.call(draft);
-    if (widget.invoicingController != null) {
-      _createDraft(draft);
+    if (_controller == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isArabic
+                ? 'تعذر إنشاء المسودة: لا يتوفر موصل الفواتير.'
+                : 'Draft not created: invoicing controller is unavailable.',
+          ),
+        ),
+      );
+      return;
     }
-  }
-
-  Future<void> _createDraft(SalesInvoice invoice) async {
-    final places = CurrencyPlaces.placesFor(invoice.currency);
-    final viewModel = SalesInvoiceViewModel(
-      id: '',
-      customerId: '',
-      orderId: invoice.orderNumber,
-      invoiceNumber: invoice.invoiceNumber,
-      currency: invoice.currency,
-      commercialStatus: CommercialStatus.draft,
-      accountingStatus: AccountingStatus.pending,
-      subtotal: invoice.subtotal.roundToPlaces(places),
-      discountTotal: DecimalMoney.zero(places: places),
-      taxTotal: invoice.taxTotal.roundToPlaces(places),
-      total: invoice.grandTotal.roundToPlaces(places),
-      lines: const [],
-      createdBy: widget.currentUserId,
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _isArabic
+              ? 'لا يمكن إنشاء مسودة ببيانات ناقصة. يلزم عميل وأمر وسطور عمل فعلية.'
+              : 'Draft not created. A real customer, order, and invoice lines are required.',
+        ),
+      ),
     );
-    await _controller!.create(invoice: viewModel, policy: 'delivered');
   }
 
   Future<void> _approveAndPost() async {
     final invoice = _invoice;
     if (_isPosting || !invoice.canApproveAndPost(widget.currentUserId)) return;
     setState(() => _isPosting = true);
-    if (widget.invoicingController != null &&
+    if (_controller != null &&
         _findControllerInvoiceId(invoice) != null) {
       final id = _findControllerInvoiceId(invoice)!;
       final result = await _controller!.approve(id, widget.currentUserId);
@@ -351,21 +330,14 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
       }
       return;
     }
-    final updated = invoice.copyWith(
-      commercialStatus: InvoiceCommercialStatus.commercialPosted,
-      accountingStatus: InvoiceAccountingStatus.pending,
-    );
-    setState(() {
-      _invoices[_selectedIndex] = updated;
-      _isPosting = false;
-    });
-    widget.onApproveAndPost?.call(updated);
+    if (!mounted) return;
+    setState(() => _isPosting = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           _isArabic
-              ? 'تم ترحيل ${updated.invoiceNumber} تجاريًا.'
-              : '${updated.invoiceNumber} commercially posted.',
+              ? 'تعذر الاعتماد: لا يتوفر موصل الفواتير أو معرّف فاتورة صالح.'
+              : 'Cannot approve: invoicing controller or valid invoice ID is unavailable.',
         ),
       ),
     );
@@ -462,11 +434,13 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
           : 'Additional shipping and handling fee',
       reasonAr: isCredit ? 'تسوية خصم إضافي معتمد' : 'رسوم شحن ومناولة إضافية',
     );
-    if (widget.invoicingController != null && invoice.id.isNotEmpty) {
+    if (_controller != null &&
+        invoice.id.isNotEmpty &&
+        invoice.customerId.isNotEmpty) {
       if (isCredit) {
         final request = api.CreateCreditNoteRequest(
           creditNote: api.CreditNote(
-            customerId: '',
+            customerId: invoice.customerId,
             originalInvoiceId: invoice.id,
             currency: invoice.currency,
             creditNoteNumber: '',
@@ -475,7 +449,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
           ),
           original: api.SalesInvoice(
             id: invoice.id,
-            customerId: '',
+            customerId: invoice.customerId,
             orderId: invoice.orderNumber,
             invoiceNumber: invoice.invoiceNumber,
             currency: invoice.currency,
@@ -516,7 +490,7 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
       } else {
         final result = await _controller!.issueDebitNote(
           api.DebitNote(
-            customerId: '',
+            customerId: invoice.customerId,
             originalInvoiceId: invoice.id,
             currency: invoice.currency,
             debitNoteNumber: '',
@@ -546,12 +520,16 @@ class _InvoicingScreenState extends State<InvoicingScreen> {
       widget.onNoteIssued?.call(note);
       return;
     }
-    setState(() {
-      _invoices[_selectedIndex] = _invoice.copyWith(
-        notes: [..._invoice.notes, note],
-      );
-    });
-    widget.onNoteIssued?.call(note);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _isArabic
+              ? 'تعذر إصدار الإشعار: لا يتوفر موصل الفواتير أو معرّف فاتورة/عميل صالح.'
+              : 'Cannot issue adjustment note: invoicing controller or valid invoice/customer ID is unavailable.',
+        ),
+      ),
+    );
   }
 
   @override

@@ -182,9 +182,19 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
   }
 
   void _initializeOrder() {
-    if (widget.order != null) _order = widget.order;
+    _order = null;
+    final providedOrder = widget.order;
+    if (providedOrder != null &&
+        (widget.initialOrderId == null ||
+            providedOrder.id == widget.initialOrderId)) {
+      _order = providedOrder;
+    }
     final order = _order;
     if (order == null) return;
+    _initializeQuantityControllers(order);
+  }
+
+  void _initializeQuantityControllers(DeliveryOrderData order) {
     _quantityControllers = {
       for (final line in order.lines)
         line.sku: TextEditingController(
@@ -197,6 +207,8 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
     for (final controller in _quantityControllers.values) {
       controller.dispose();
     }
+    _quantityControllers = {};
+    _order = null;
     _initializeOrder();
     _orderIdController.text = widget.initialOrderId ?? _order?.id ?? '';
     _recordedDeliveryNumber = null;
@@ -216,6 +228,15 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
   }
 
   bool get _isArabic => Localizations.localeOf(context).languageCode == 'ar';
+
+  bool _matchesRequestedOrder(DeliveryOrderData? order) =>
+      order != null &&
+      order.id.trim().isNotEmpty &&
+      (widget.initialOrderId == null || order.id == widget.initialOrderId);
+
+  void _reloadOrders() {
+    _ordersController?.load(page: 1, pageSize: 100);
+  }
 
   void _updateQuantity(DeliveryLineData line, String value) {
     final order = _order;
@@ -245,7 +266,13 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
 
   Future<void> _recordDelivery() async {
     final order = _order;
-    if (order == null || !order.canSubmit || _commandInProgress) return;
+    if (order == null ||
+        !_matchesRequestedOrder(order) ||
+        !order.canSubmit ||
+        _commandInProgress) {
+      return;
+    }
+    final orderId = widget.initialOrderId ?? order.id;
 
     final isArabic = _isArabic;
     final selectedLines = order.lines
@@ -283,7 +310,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
       _actionError = null;
     });
     final input = DeliveryViewModel(
-      orderId: order.id,
+      orderId: orderId,
       lines: [
         for (final line in selectedLines)
           DeliveryLineViewModel(
@@ -293,7 +320,7 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
       ],
     );
     final result = await _fulfillmentController.record(
-      order.id,
+      orderId,
       input,
       context: RequestContext(idempotencyKey: generateIdempotencyKey()),
     );
@@ -372,12 +399,11 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                 ? (state.items.isEmpty ? null : state.items.first)
                 : state.items.cast<SalesOrderViewModel?>().firstWhere(
                     (item) => item?.id == widget.initialOrderId,
-                    orElse: () =>
-                        state.items.isEmpty ? null : state.items.first,
+                    orElse: () => null,
                   );
             if (selected != null) {
               _order = _fromViewModel(selected);
-              _initializeOrder();
+              _initializeQuantityControllers(_order!);
               _orderIdController.text = selected.id;
             }
           }
@@ -388,14 +414,25 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
                 child: state is PagedLoadingFirstPage
                     ? const CircularProgressIndicator()
                     : state is PagedFailure
-                    ? SalesNoticeBanner(
+                    ? _buildOrderUnavailable(
+                        context,
                         title: 'Unable to load sales orders',
                         message: _formatError(
                           (state as PagedFailure<SalesOrderViewModel>).error,
                         ),
+                        onReload: _reloadOrders,
                         tone: SalesStatusTone.danger,
                       )
-                    : const Text('No sales orders found'),
+                    : _buildOrderUnavailable(
+                        context,
+                        title: widget.initialOrderId == null
+                            ? 'No sales orders found'
+                            : 'Sales order not found',
+                        message: widget.initialOrderId == null
+                            ? 'No sales orders are available.'
+                            : 'No sales order was found for ID "${widget.initialOrderId}". No delivery was recorded.',
+                        onReload: _reloadOrders,
+                      ),
               ),
             );
           }
@@ -403,13 +440,66 @@ class _DeliveryRecordingScreenState extends State<DeliveryRecordingScreen> {
         },
       );
     }
-    return _buildOrderContent(context, _order!);
+    final order = _order;
+    if (!_matchesRequestedOrder(order)) {
+      return SafeArea(
+        child: Center(
+          child: _buildOrderUnavailable(
+            context,
+            title: 'Sales order not found',
+            message:
+                'No sales order was found for ID "${widget.initialOrderId}". No delivery was recorded.',
+          ),
+        ),
+      );
+    }
+    return _buildOrderContent(context, order!);
+  }
+
+  Widget _buildOrderUnavailable(
+    BuildContext context, {
+    required String title,
+    required String message,
+    VoidCallback? onReload,
+    SalesStatusTone tone = SalesStatusTone.warning,
+  }) {
+    final tokens = SalesThemeTokens.of(context);
+    return Padding(
+      padding: EdgeInsets.all(tokens.spacing.medium),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SalesNoticeBanner(title: title, message: message, tone: tone),
+          SizedBox(height: tokens.spacing.medium),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: tokens.spacing.small,
+            runSpacing: tokens.spacing.small,
+            children: [
+              if (onReload != null)
+                OutlinedButton.icon(
+                  key: const ValueKey('delivery-orders-reload'),
+                  onPressed: onReload,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Reload orders'),
+                ),
+              OutlinedButton.icon(
+                key: const ValueKey('delivery-not-found-orders-navigation'),
+                onPressed: () => context.go('/orders'),
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: const Text('Sales orders'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildOrderContent(BuildContext context, DeliveryOrderData order) {
     final tokens = SalesThemeTokens.of(context);
     final isArabic = _isArabic;
-    final canSubmit = order.canSubmit;
+    final canSubmit = _matchesRequestedOrder(order) && order.canSubmit;
 
     return SafeArea(
       child: LayoutBuilder(

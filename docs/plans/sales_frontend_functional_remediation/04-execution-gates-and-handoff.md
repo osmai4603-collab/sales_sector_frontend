@@ -95,3 +95,72 @@
 - إغلاق مهام بدون اختبار Flutter بسبب غياب الأدوات (يجب عدم الادعاء).
 - إصلاح UI دون إزالة المسارات المحلية الصامتة.
 - تغيير صلاحيات يوسع الوصول أكثر من اللازم.
+
+## 7) سجل baseline لـ P0-02 وبوابتا أول مهمة
+
+**وقت الالتقاط:** 2026-12-18. **النطاق:** فحص قبلي فقط؛ لم تُعدّل ملفات كود.
+
+| البند | الأمر/الدليل | النتيجة |
+| --- | --- | --- |
+| حالة المستودع | `git status --short --branch` | `## main...origin/main`؛ لا تغييرات مرحّلة/غير مرحّلة ظاهرة. |
+| فروق/ملفات جديدة | `git diff --quiet`; `git diff --cached --quiet`; `git ls-files --others --exclude-standard` | لا فروق ولا ملفات غير متعقبة؛ رموز الخروج صفر. |
+| HEAD والفرع | `git branch --show-current`; `git rev-parse HEAD` | `main`; `5fa62be0de12e830845ffb64b07e26b739c31917`. |
+| Flutter/Dart | `flutter --version`; `dart --version` | Flutter `3.44.6` stable؛ Dart `3.12.2` على `linux_x64`. |
+| تحليل قبلي | `flutter analyze` | نجح؛ `No issues found!`؛ انتهى خلال 13.5 ثانية. |
+| الاختبارات | `flutter test` | `NOT_RUN`: لم يتغير كود في P0 ولم يُحدد اختبار مستهدف لمهمة P1 بعد؛ لا تُنسب نتيجة نجاح للاختبارات. |
+
+**بوابات أول مهمة تنفيذية (P1-01):**
+
+| Gate | الحالة | الدليل/القيد |
+| --- | --- | --- |
+| G0 Context | مكتمل | تمت مراجعة نطاق P1-01 واعتمادياته ومعايير not-found؛ لا تغيير عقد API. |
+| G1 Repository | مكتمل baseline | الحالة والفرع وHEAD والأدوات ونتيجة `flutter analyze` أعلاه؛ يعاد فحص Git مباشرة قبل بدء P1. |
+| G2 Ownership | مكتمل | P1-01 يملك شاشات/اختبارات deliveries فقط؛ GitHub Copilot هو المالك الوحيد لـ `app_router.dart`، و`app_routes.dart` خارج نطاق P1-01. يعاد الفحص إذا تغير المنفذ. |
+| G3 Risk | NOT_RUN | يُستكمل قبل أي تعديل P1؛ الخطر الأساسي تسليم على أمر خاطئ. |
+| G4 Change | NOT_RUN | لا تغيير كود بدأ. |
+| G5 Verification | NOT_RUN | لا اختبار تغيرات؛ baseline analyze فقط. |
+| G6 Independent Review | NOT_RUN | مطلوب بعد تنفيذ P1-01. |
+| G7 Integration | NOT_RUN | يتطلب بيئة API/بيانات اختبار عند تنفيذ المهمة. |
+| G8 Handoff | NOT_RUN | يستكمل عند تسليم P1-01. |
+
+**حد التوقف:** إذا اختلف `git status` عن baseline أو ظهرت تغييرات متداخلة في ملفات deliveries/router، تحفظ كما هي ويوقف العمل على الملفات المتأثرة حتى يتضح المالك. لا يجيز baseline بدء P1 قبل اعتماد المرحلة رسميًا.
+
+## 8) سجل تنفيذ P1 والتسليم
+
+**وقت التحقق:** 2026-12-18T04:40:29+03:00. **حالة P0:** معتمدة وفق سجل الخطة. **حالة P1:** معتمدة للتنفيذ فقط بطلب المستخدم بتاريخ 2026-12-18 04:40:29+03:00؛ G7 ما زالت BLOCKED، والمرحلة غير معتمدة للإطلاق.
+
+### ترتيب التنفيذ والملكية
+
+- **بالتوازي بعد اعتماد P0:** `P1-01` (delivery screen/tests)، `P1-02` (invoicing screen/tests + مقطع invoices فقط في `app_router.dart`)، `P1-03` (payment UI/tests). ملكيات منفصلة؛ لا يحرر أي منفذ ملفات غير مهمته، ومالك واحد فقط لـ `app_router.dart`.
+- **بالتتابع:** بدأ `P1-04` بعد تسليم `P1-03` لأنه يحرر نطاق payments نفسه.
+- تعديلات المستخدم السابقة في ملفات الخطة محفوظة؛ أضيفت سجلات الاعتماد والتسليم دون استبدال التغييرات الموجودة.
+
+### نتيجة البوابات
+
+| المهمة | G0 | G1 | G2 | G3 | G4 | G5 | G6 | G7 | G8 | الدليل/القيد |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `P1-01` | PASS | PASS | PASS | PASS | PASS | PASS | PASS | BLOCKED | PASS | اختبار order_id المجهول/المتعارض؛ مراجعة مستقلة؛ smoke test حي غير متاح |
+| `P1-02` | PASS | PASS | PASS | PASS | PASS | PASS | PASS | BLOCKED | PASS | 10 اختبارات فوترة؛ ربط controller في المسار الافتراضي؛ API حي غير متاح |
+| `P1-03` | PASS | PASS | PASS | PASS | PASS | PASS | PASS | BLOCKED | PASS | UUID وcurrency واختبارات الدفع/المقدمة/الاسترداد؛ finding missing-controller عولج |
+| `P1-04` | PASS | PASS | PASS | PASS | PASS | PASS | PASS | BLOCKED | PASS | UUID حسب OpenAPI، حد الرصيد، منع التكرار، فشل API؛ مراجعة مستقلة بلا findings |
+
+### أدلة التحقق والقيود
+
+- VS Code Test Runner: **23 passed, 0 failed** للملفات المستهدفة في P1:
+  - `test/ui/screens/deliveries/delivery_recording_screen_test.dart`
+  - `test/invoicing_screen_test.dart`
+  - `test/screens/payments_screen_test.dart`
+- VS Code Problems: لا أخطاء تشخيصية في ملفات Dart المستهدفة بعد الإصلاح.
+- `git diff --check`: ناجح.
+- أوامر CLI `flutter test` و`flutter analyze`: **NOT_RUN** لعدم توفر `flutter`/`dart` في PATH؛ جرى التحقق من الاختبارات عبر VS Code Test Runner بدلًا منها.
+- لا تتوفر بيئة API/بيانات حية في هذه الجلسة؛ لم يُنفذ تحقق تكاملي حي للتسليم/الفواتير/المدفوعات/التخصيص.
+- مراجعتان مستقلتان: مراجعة `P1-01..P1-03` (أُصلح finding لمسار controller غير المتاح الذي كان قد يعرض نجاحًا محليًا)، ومراجعة `P1-04` (لا توجد findings جوهرية).
+
+### سجلات Handoff
+
+- `p1-01-handoff.yaml`
+- `p1-02-handoff.yaml`
+- `p1-03-handoff.yaml`
+- `p1-04-handoff.yaml`
+
+**قرار المرحلة:** اعتماد تنفيذ P1 استثنائيًا بناءً على اختيار المستخدم؛ لا يُسجل ذلك كاعتماد إطلاق. تبقى G7 والتحقق من API المنشور حاجزًا إلزاميًا قبل الإطلاق، خاصةً أن عقد OpenAPI لا يثبت وحده سلوك الخادم الفعلي أو إعدادات العملة/حالة الفاتورة.

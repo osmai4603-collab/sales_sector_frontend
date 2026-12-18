@@ -1,0 +1,152 @@
+schema_version: "1.0"
+skill_version: "2.0.0"
+task_id: "P1-01"
+phase_id: "P1"
+scope:
+  included:
+    - "Prevent delivery recording against an order other than the requested order ID."
+    - "Not-found, reload, and safe navigation states with focused widget tests."
+  excluded:
+    - "Delivery list/details and route changes."
+    - "API contract changes."
+changed_files:
+  - path: "lib/ui/screens/deliveries/delivery_recording_screen.dart"
+    change: "modified"
+    reason: "Require an exact order match before exposing delivery details or submit."
+  - path: "test/ui/screens/deliveries/delivery_recording_screen_test.dart"
+    change: "modified"
+    reason: "Cover unknown and mismatched order IDs and prevent fallback submission."
+preserved_preexisting_changes:
+  - "Pre-existing edits to the P0 plan documents were preserved; no delivery/router overlap existed."
+gate_results:
+  - gate_id: "G0"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Confirmed P0 approval, P1-01 scope, acceptance criteria, and dependency."
+    exit_code: null
+    evidence_ref: "sales_frontend_functional_remediation_impl_plan.md"
+    limitations: []
+  - gate_id: "G1"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "git status --short --branch; git diff --check"
+    exit_code: 0
+    evidence_ref: "worktree status and diff check"
+    limitations:
+      - "Pre-existing documentation changes remained in the worktree."
+  - gate_id: "G2"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Reserved delivery screen/tests to P1-01; router and app_routes excluded."
+    exit_code: null
+    evidence_ref: "sales_frontend_functional_remediation_impl_plan.md §4.3"
+    limitations: []
+  - gate_id: "G3"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Assessed wrong-order delivery as high impact; require exact ID and block submit on mismatch."
+    exit_code: null
+    evidence_ref: "P1-01 widget tests"
+    limitations:
+      - "Live API smoke test remains outstanding."
+  - gate_id: "G4"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Reviewed delivery-only diff against P1-01 scope."
+    exit_code: 0
+    evidence_ref: "delivery screen and widget-test diff"
+    limitations: []
+  - gate_id: "G5"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "VS Code runTests on P1 delivery, invoicing, and payments tests."
+    exit_code: 0
+    evidence_ref: "23 passed, 0 failed; Problems reported no errors in delivery files"
+    limitations:
+      - "Flutter CLI is unavailable; live delivery API test not run."
+  - gate_id: "G6"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Independent code-review agent"
+    action_or_command: "Read-only review of P1-01..P1-03 changes."
+    exit_code: null
+    evidence_ref: "Review found one unrelated P1-03 missing-controller false-success path; fixed before final test run."
+    limitations: []
+  - gate_id: "G7"
+    status: "BLOCKED"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Live unknown-order deep-link and API integration verification."
+    exit_code: null
+    evidence_ref: "No live API/test environment available in this session."
+    limitations:
+      - "Do not treat phase P1 as integration-approved."
+  - gate_id: "G8"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Recorded implementation, tests, review, and remaining integration blocker."
+    exit_code: null
+    evidence_ref: "04-execution-gates-and-handoff.md"
+    limitations:
+      - "User approved implementation only; release remains blocked until G7 passes."
+risk:
+  score: 3.0
+  level: "HIGH"
+  factors:
+    impact: 4
+    reversibility: 2
+    data_sensitivity: 3
+    scope: 2
+    complexity: 3
+    concurrency: 3
+parallelism:
+  classification: "CONDITIONAL"
+  ownership:
+    - "P1-01 owns delivery screen and tests."
+    - "P1-02 owns invoicing screen and invoices router slice."
+    - "P1-03 owns payment UI and tests."
+  constraints:
+    - "P1-01 does not edit router or payments."
+evidence:
+  - evidence_id: "P1-01-E1"
+    acceptance_criterion: "Unknown order IDs never display or submit another order."
+    type: "test"
+    source: "VS Code runTests; delivery_recording_screen_test.dart"
+    created_at: "2026-12-18T04:38:24+03:00"
+    code_revision: "uncommitted"
+    status: "CURRENT"
+    result: "PASS"
+tests:
+  - command: "VS Code runTests: delivery_recording_screen_test.dart"
+    environment: "VS Code test runner"
+    exit_code: 0
+    result: "PASS (included in combined 23 passed, 0 failed)"
+  - command: "flutter test"
+    environment: "Shell"
+    exit_code: 127
+    result: "NOT_RUN: flutter executable unavailable"
+independent_review:
+  required: true
+  reviewer: "Independent code-review agent"
+  result: "PASS"
+  findings: []
+integration:
+  pre_merge:
+    - "Live deep-link with an unknown order ID: NOT_RUN."
+  post_merge:
+    - "Confirm no delivery can be recorded for a different order ID."
+blockers:
+  - "Live API smoke test unavailable; release remains blocked until G7 passes."
+known_risks:
+  - "Order lookup is limited to the currently loaded orders page; it fails closed rather than selecting a different order."
+next_step: "Run the unknown-order deep-link smoke test against an integration API before release."
+commit:
+  id: "uncommitted"
+  reason_if_unavailable: "No commit was requested."

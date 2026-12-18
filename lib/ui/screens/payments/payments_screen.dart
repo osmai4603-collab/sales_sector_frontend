@@ -16,6 +16,7 @@ import '../../../core/widgets/sales_numeric_text.dart';
 import '../../../core/widgets/sales_status_badge.dart';
 import '../../../core/widgets/sales_monetary_field.dart';
 import '../../../application/core/application_core.dart';
+import '../../../application/features/customers/customers_controller.dart';
 import '../../../application/features/features.dart';
 import '../../../application/mappers/mappers.dart';
 import '../../../application/models/models.dart';
@@ -28,9 +29,11 @@ class PaymentRecord {
     this.id = '',
     required this.reference,
     required this.customerName,
+    this.customerId = '',
     required this.type,
     required this.amount,
     required this.refundableBalance,
+    this.unallocatedBalance,
     required this.currency,
     required this.receivedAt,
     required this.idempotencyKey,
@@ -40,24 +43,32 @@ class PaymentRecord {
   final String id;
   final String reference;
   final String customerName;
+  final String customerId;
   final PaymentType type;
   final DecimalMoney amount;
   final DecimalMoney refundableBalance;
+  final DecimalMoney? unallocatedBalance;
   final String currency;
   final DateTime receivedAt;
   final String idempotencyKey;
   final List<PaymentRefund> refunds;
 
+  DecimalMoney get allocationAvailableBalance =>
+      unallocatedBalance ?? refundableBalance;
+
   PaymentRecord copyWith({
     DecimalMoney? refundableBalance,
+    DecimalMoney? unallocatedBalance,
     List<PaymentRefund>? refunds,
   }) => PaymentRecord(
     id: id,
     reference: reference,
     customerName: customerName,
+    customerId: customerId,
     type: type,
     amount: amount,
     refundableBalance: refundableBalance ?? this.refundableBalance,
+    unallocatedBalance: unallocatedBalance ?? this.unallocatedBalance,
     currency: currency,
     receivedAt: receivedAt,
     idempotencyKey: idempotencyKey,
@@ -74,6 +85,10 @@ class PaymentRefund {
 
 enum _PaymentsTab { record, allocate, refund }
 
+bool _isUuid(String value) => RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+).hasMatch(value);
+
 class PaymentsScreen extends StatefulWidget {
   const PaymentsScreen({
     super.key,
@@ -81,12 +96,14 @@ class PaymentsScreen extends StatefulWidget {
     this.canModifySales = true,
     this.dirtyFormGuard,
     this.paymentsController,
+    this.customersController,
   });
 
   final List<PaymentRecord>? initialPayments;
   final bool canModifySales;
   final DirtyFormGuard? dirtyFormGuard;
   final PaymentsController? paymentsController;
+  final CustomersController? customersController;
 
   @override
   State<PaymentsScreen> createState() => _PaymentsScreenState();
@@ -99,6 +116,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   late final bool _ownsDirtyFormGuard;
   PaymentsController? _controller;
   bool _ownsController = false;
+  CustomersController? _customersController;
+  bool _ownsCustomersController = false;
   _PaymentsTab _activeTab = _PaymentsTab.record;
   bool _isSubmitting = false;
 
@@ -111,6 +130,19 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     return null;
   }
 
+  List<CustomerViewModel> get _currentCustomers {
+    final state = _customersController?.state;
+    return switch (state) {
+      PagedSuccess<CustomerViewModel>(:final items) => items,
+      PagedLoadingNextPage<CustomerViewModel>(:final items) => items,
+      PagedRefreshing<CustomerViewModel>(:final items) => items,
+      PagedFailure<CustomerViewModel>(previousData: final previous)
+          when previous is PagedSuccess<CustomerViewModel> =>
+        previous.items,
+      _ => const <CustomerViewModel>[],
+    };
+  }
+
   @override
   void initState() {
     super.initState();
@@ -121,11 +153,19 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     _controller =
         widget.paymentsController ??
         (widget.initialPayments == null ? sl<PaymentsController>() : null);
+    _ownsCustomersController =
+        widget.customersController == null && widget.initialPayments == null;
+    _customersController =
+        widget.customersController ??
+        (widget.initialPayments == null ? sl<CustomersController>() : null);
     _payments = List.of(widget.initialPayments ?? const []);
     _selectedPaymentReference = _payments.isEmpty
         ? null
         : _payments.first.reference;
     if (widget.initialPayments == null) _controller?.load();
+    if (widget.initialPayments == null) {
+      _customersController?.load(pageSize: 100);
+    }
   }
 
   @override
@@ -133,6 +173,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     _dirtyFormGuard.markDirty(false);
     if (_ownsDirtyFormGuard) _dirtyFormGuard.dispose();
     if (_ownsController) _controller?.close();
+    if (_ownsCustomersController) _customersController?.close();
     super.dispose();
   }
 
@@ -143,11 +184,20 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
   Future<String?> _recordPayment(
     PaymentType type,
-    String customer,
+    CustomerViewModel customer,
     DecimalMoney amount,
     String idempotencyKey,
   ) async {
-    if (!widget.canModifySales || _controller == null) return null;
+    if (!widget.canModifySales) {
+      return _isArabic
+          ? 'ليست لديك صلاحية تسجيل المدفوعات.'
+          : 'You are not authorized to record payments.';
+    }
+    if (_controller == null) {
+      return _isArabic
+          ? 'تعذر تسجيل الدفعة: موصل المدفوعات غير متاح.'
+          : 'Payment not recorded: payments controller is unavailable.';
+    }
     if (_isSubmitting) {
       return _isArabic
           ? 'تم إرسال العملية بالفعل. تحقق من سجل المدفوعات قبل إعادة المحاولة.'
@@ -156,12 +206,12 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     setState(() => _isSubmitting = true);
     final input = PaymentViewModel(
       id: '',
-      customerId: customer,
+      customerId: customer.id,
       paymentType: type == PaymentType.advance
           ? api.PaymentType.advance
           : api.PaymentType.payment,
       amount: amount,
-      currency: 'YER',
+      currency: customer.defaultCurrency.trim().toUpperCase(),
       idempotencyKey: idempotencyKey,
       allocations: const [],
     );
@@ -173,12 +223,24 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     setState(() => _isSubmitting = false);
     if (result is CommandSuccess<PaymentViewModel>) {
       final places = CurrencyPlaces.placesFor(result.result.currency);
+      final returnedCustomerId = result.result.customerId;
+      var returnedCustomerName = returnedCustomerId;
+      for (final loadedCustomer in _currentCustomers) {
+        if (loadedCustomer.id == returnedCustomerId) {
+          returnedCustomerName = loadedCustomer.name;
+          break;
+        }
+      }
+      if (returnedCustomerId == customer.id) {
+        returnedCustomerName = customer.name;
+      }
       final record = PaymentRecord(
         id: result.result.id,
         reference: result.result.id.isNotEmpty
             ? result.result.id
             : 'PAY-${DateTime.now().millisecondsSinceEpoch}',
-        customerName: customer,
+        customerName: returnedCustomerName,
+        customerId: returnedCustomerId,
         type: type,
         amount: result.result.amount.roundToPlaces(places),
         refundableBalance: result.result.amount.roundToPlaces(places),
@@ -195,7 +257,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     if (result is CommandFailure<PaymentViewModel>) {
       return _formatPaymentError(result.error);
     }
-    return null;
+    return _isArabic
+        ? 'تعذر تأكيد تسجيل الدفعة. تحقق من سجل المدفوعات قبل إعادة المحاولة.'
+        : 'Payment recording was not confirmed. Verify the payment history before retrying.';
   }
 
   Future<String?> _issueRefund(DecimalMoney amount, String reason) async {
@@ -209,6 +273,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         !(amount < selected.refundableBalance) &&
         amount != selected.refundableBalance;
     if (!widget.canModifySales ||
+        selected.customerId.isEmpty ||
+        selected.id.isEmpty ||
         amount.isZero ||
         amount.isNegative ||
         exceedsBalance ||
@@ -226,7 +292,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     final idempotencyKey = _newIdempotencyKey();
     final input = RefundViewModel(
       id: '',
-      customerId: selected.customerName,
+      customerId: selected.customerId,
       paymentId: selected.id,
       amount: amount,
       reason: reason,
@@ -259,7 +325,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     if (result is CommandFailure<Refund>) {
       return _formatPaymentError(result.error);
     }
-    return null;
+    return _isArabic
+        ? 'تعذر تأكيد الاسترداد. تحقق من سجل المدفوعات قبل إعادة المحاولة.'
+        : 'Refund was not confirmed. Verify the payment history before retrying.';
   }
 
   Future<String?> _allocatePayment(
@@ -272,20 +340,39 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           ? 'العملية قيد الإرسال. تحقق من القائمة قبل إعادة المحاولة.'
           : 'The operation is already being sent. Verify the list before retrying.';
     }
+    final trimmedInvoiceId = invoiceId.trim();
+    if (trimmedInvoiceId.isEmpty) {
+      return _isArabic ? 'أدخل معرّف الفاتورة.' : 'Enter the invoice ID.';
+    }
+    if (!_isUuid(trimmedInvoiceId)) {
+      return _isArabic
+          ? 'أدخل معرّف فاتورة صالحًا.'
+          : 'Enter a valid invoice ID.';
+    }
+
     if (!widget.canModifySales ||
         selected == null ||
         selected.id.isEmpty ||
-        invoiceId.trim().isEmpty ||
-        amount.isZero ||
-        amount.isNegative ||
         _controller == null) {
       return _isArabic
           ? 'تعذر التخصيص. اختر دفعة وفاتورة ومبلغًا صالحًا.'
           : 'Unable to allocate. Select a payment, invoice, and valid amount.';
     }
+    if (amount.isZero || amount.isNegative) {
+      return _isArabic
+          ? 'أدخل مبلغًا أكبر من صفر.'
+          : 'Enter an amount greater than zero.';
+    }
+    final available = selected.allocationAvailableBalance;
+    final exceedsBalance = !(amount < available) && amount != available;
+    if (exceedsBalance) {
+      return _isArabic
+          ? 'لا يمكن أن يتجاوز التخصيص الرصيد المتاح.'
+          : 'Allocation cannot exceed the available balance.';
+    }
     final key = _newIdempotencyKey();
     final request = PaymentsMapper.allocateToRequest(
-      invoiceId: invoiceId.trim(),
+      invoiceId: trimmedInvoiceId,
       decimalAmount: amount,
     );
     setState(() => _isSubmitting = true);
@@ -295,11 +382,27 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       context: RequestContext(idempotencyKey: key),
     );
     if (mounted) setState(() => _isSubmitting = false);
-    if (result is CommandSuccess<PaymentViewModel>) return null;
+    if (result is CommandSuccess<PaymentViewModel>) {
+      setState(() {
+        _payments = [
+          for (final payment in _payments)
+            if (payment.reference == selected.reference)
+              payment.copyWith(
+                unallocatedBalance:
+                    (payment.allocationAvailableBalance - amount).maxZero(),
+              )
+            else
+              payment,
+        ];
+      });
+      return null;
+    }
     if (result is CommandFailure<PaymentViewModel>) {
       return _formatPaymentError(result.error);
     }
-    return null;
+    return _isArabic
+        ? 'تعذر تأكيد تخصيص الدفعة. لم يحدث تخصيص مؤكد، تحقق من سجل المدفوعات.'
+        : 'Unable to confirm payment allocation. No allocation success was confirmed; verify the payment history.';
   }
 
   String _newIdempotencyKey() {
@@ -346,17 +449,26 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       (total, allocation) => total + allocation.allocatedAmount,
     );
     final amount = payment.amount.roundToPlaces(places);
+    var customerName = payment.customerId;
+    for (final customer in _currentCustomers) {
+      if (customer.id == payment.customerId) {
+        customerName = customer.name;
+        break;
+      }
+    }
     return PaymentRecord(
       id: payment.id,
       reference: payment.id.isNotEmpty
           ? payment.id
           : 'PAY-${payment.customerId}',
-      customerName: payment.customerId,
+      customerName: customerName,
+      customerId: payment.customerId,
       type: payment.paymentType == api.PaymentType.advance
           ? PaymentType.advance
           : PaymentType.payment,
       amount: amount,
       refundableBalance: (amount - allocated).maxZero(),
+      unallocatedBalance: (amount - allocated).maxZero(),
       currency: payment.currency,
       receivedAt: DateTime.now(),
       idempotencyKey: payment.idempotencyKey ?? '',
@@ -530,6 +642,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   switch (_activeTab) {
                     _PaymentsTab.record => PaymentFormCard(
                       onSubmit: _recordPayment,
+                      customersController: _customersController,
                       onDirtyChanged: _setDirty,
                       enabled: widget.canModifySales,
                       isArabic: isArabic,
@@ -541,7 +654,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                               paymentReference: selected.reference,
                               customerName: selected.customerName,
                               currency: selected.currency,
-                              refundableBalance: selected.refundableBalance,
+                              refundableBalance:
+                                  selected.allocationAvailableBalance,
                               enabled: widget.canModifySales,
                               isArabic: isArabic,
                               onSubmit: _allocatePayment,
@@ -826,7 +940,14 @@ class _AllocationPanelState extends State<_AllocationPanel> {
       _isSubmitting = true;
       _feedback = null;
     });
-    final error = await widget.onSubmit(_invoiceController.text, amount);
+    String? error;
+    try {
+      error = await widget.onSubmit(_invoiceController.text, amount);
+    } catch (exception) {
+      error = widget.isArabic
+          ? 'تعذر تخصيص الدفعة: $exception'
+          : 'Unable to allocate payment: $exception';
+    }
     if (!mounted) return;
     setState(() {
       _isSubmitting = false;
@@ -864,16 +985,26 @@ class _AllocationPanelState extends State<_AllocationPanel> {
             ),
             SizedBox(height: tokens.spacing.medium),
             TextFormField(
+              key: const ValueKey('payment-allocation-invoice'),
               controller: _invoiceController,
               enabled: widget.enabled && !_isSubmitting,
               decoration: InputDecoration(
                 labelText: widget.isArabic ? 'معرّف الفاتورة' : 'Invoice ID',
               ),
-              validator: (value) => (value ?? '').trim().isEmpty
-                  ? (widget.isArabic
-                        ? 'أدخل معرّف الفاتورة.'
-                        : 'Enter the invoice ID.')
-                  : null,
+              validator: (value) {
+                final invoiceId = (value ?? '').trim();
+                if (invoiceId.isEmpty) {
+                  return widget.isArabic
+                      ? 'أدخل معرّف الفاتورة.'
+                      : 'Enter the invoice ID.';
+                }
+                if (!_isUuid(invoiceId)) {
+                  return widget.isArabic
+                      ? 'أدخل معرّف فاتورة صالحًا.'
+                      : 'Enter a valid invoice ID.';
+                }
+                return null;
+              },
             ),
             SizedBox(height: tokens.spacing.medium),
             SalesMonetaryField(

@@ -1,0 +1,155 @@
+schema_version: "1.0"
+skill_version: "2.0.0"
+task_id: "P1-02"
+phase_id: "P1"
+scope:
+  included:
+    - "Wire the default invoices route to InvoicingController."
+    - "Require successful API command results before local invoice or note updates."
+    - "Reject incomplete draft creation and surface API errors/correlation IDs."
+  excluded:
+    - "Invoice screen redesign and new invoicing features."
+    - "API contract changes."
+changed_files:
+  - path: "lib/ui/routes/app_router.dart"
+    change: "modified"
+    reason: "Inject the configured InvoicingController into the default invoices route."
+  - path: "lib/ui/screens/invoicing/invoicing_screen.dart"
+    change: "modified"
+    reason: "Use controller/API outcomes for approval and credit/debit notes; block incomplete draft."
+  - path: "test/invoicing_screen_test.dart"
+    change: "modified"
+    reason: "Cover successful wiring, incomplete drafts, and API failure non-mutation."
+preserved_preexisting_changes:
+  - "Pre-existing edits to the P0 plan documents were preserved."
+gate_results:
+  - gate_id: "G0"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Confirmed P0 approval, P1-02 scope, and API-source-of-truth criteria."
+    exit_code: null
+    evidence_ref: "02-task-details-p0-p1.md P1-02"
+    limitations: []
+  - gate_id: "G1"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "git status --short --branch; git diff --check"
+    exit_code: 0
+    evidence_ref: "worktree status and diff check"
+    limitations:
+      - "Pre-existing documentation changes remained in the worktree."
+  - gate_id: "G2"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Reserved the invoices router slice to P1-02; no other task edits app_router.dart."
+    exit_code: null
+    evidence_ref: "sales_frontend_functional_remediation_impl_plan.md §4.3"
+    limitations: []
+  - gate_id: "G3"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Mitigated silent local-only financial mutations by requiring successful controller results."
+    exit_code: null
+    evidence_ref: "P1-02 failure-path widget tests"
+    limitations:
+      - "Live API behavior remains unverified."
+  - gate_id: "G4"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Reviewed router/invoicing-only diff and added debit-note failure coverage."
+    exit_code: 0
+    evidence_ref: "app_router.dart, invoicing_screen.dart, invoicing_screen_test.dart diff"
+    limitations: []
+  - gate_id: "G5"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "VS Code runTests on P1 delivery, invoicing, and payments tests."
+    exit_code: 0
+    evidence_ref: "23 passed, 0 failed; Problems reported no errors in invoice files"
+    limitations:
+      - "Flutter CLI and live invoicing API were unavailable."
+  - gate_id: "G6"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Independent code-review agent"
+    action_or_command: "Read-only review of P1-01..P1-03 changes."
+    exit_code: null
+    evidence_ref: "No P1-02 findings."
+    limitations: []
+  - gate_id: "G7"
+    status: "BLOCKED"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Live create/approve/credit-note/debit-note API verification."
+    exit_code: null
+    evidence_ref: "No live API/test environment available in this session."
+    limitations:
+      - "Do not treat phase P1 as integration-approved."
+  - gate_id: "G8"
+    status: "PASS"
+    checked_at: "2026-12-18T04:38:24+03:00"
+    executor: "Copilot"
+    action_or_command: "Recorded implementation, tests, review, and integration blocker."
+    exit_code: null
+    evidence_ref: "04-execution-gates-and-handoff.md"
+    limitations:
+      - "User approved implementation only; release remains blocked until G7 passes."
+risk:
+  score: 3.0
+  level: "HIGH"
+  factors:
+    impact: 4
+    reversibility: 2
+    data_sensitivity: 3
+    scope: 2
+    complexity: 3
+    concurrency: 3
+parallelism:
+  classification: "CONDITIONAL"
+  ownership:
+    - "P1-02 owns invoicing screen/tests and the invoices router slice."
+  constraints:
+    - "app_router.dart has one editor for this plan."
+    - "P1-01 and P1-03 do not edit router or invoicing files."
+evidence:
+  - evidence_id: "P1-02-E1"
+    acceptance_criterion: "Approval and credit/debit notes do not mutate locally on API failure."
+    type: "test"
+    source: "VS Code runTests; invoicing_screen_test.dart"
+    created_at: "2026-12-18T04:38:24+03:00"
+    code_revision: "uncommitted"
+    status: "CURRENT"
+    result: "PASS"
+tests:
+  - command: "VS Code runTests: invoicing_screen_test.dart"
+    environment: "VS Code test runner"
+    exit_code: 0
+    result: "PASS (10 tests)"
+  - command: "flutter test"
+    environment: "Shell"
+    exit_code: 127
+    result: "NOT_RUN: flutter executable unavailable"
+independent_review:
+  required: true
+  reviewer: "Independent code-review agent"
+  result: "PASS"
+  findings: []
+integration:
+  pre_merge:
+    - "Live invoice create/approve/note API flows: NOT_RUN."
+  post_merge:
+    - "Confirm commands and results against the deployed API."
+blockers:
+  - "Live invoicing API verification unavailable; release remains blocked until G7 passes."
+known_risks:
+  - "Draft creation is deliberately blocked until the screen has real customer/order/line inputs."
+next_step: "Verify invoice commands against the integration API and confirm the server DTOs before release."
+commit:
+  id: "uncommitted"
+  reason_if_unavailable: "No commit was requested."

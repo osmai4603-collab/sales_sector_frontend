@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sales_api/sales_api.dart';
 import 'package:sales_sector_frontend/application/features/fulfillment/fulfillment_controller.dart';
+import 'package:sales_sector_frontend/application/features/orders/orders_controller.dart';
 import 'package:sales_sector_frontend/core/themes/sales_core_theme.dart';
 import 'package:sales_sector_frontend/core/utils/decimal_money.dart';
 import 'package:sales_sector_frontend/repositories/fulfillment_repository.dart';
+import 'package:sales_sector_frontend/repositories/orders_repository.dart';
 import 'package:sales_sector_frontend/ui/screens/deliveries/delivery_recording_screen.dart';
 
 void main() {
@@ -21,7 +23,12 @@ void main() {
   });
   tearDown(() => fulfillmentController.close());
 
-  Widget buildApp({String location = '/deliveries/new'}) {
+  Widget buildApp({
+    String location = '/deliveries/new',
+    DeliveryOrderData? order,
+    OrdersController? ordersController,
+    bool loadOrders = false,
+  }) {
     router = GoRouter(
       initialLocation: location,
       routes: [
@@ -31,9 +38,8 @@ void main() {
             body: DeliveryRecordingScreen(
               initialOrderId: state.uri.queryParameters['order_id'],
               fulfillmentController: fulfillmentController,
-              order: _testOrder(
-                id: state.uri.queryParameters['order_id'] ?? 'order-00181',
-              ),
+              ordersController: ordersController,
+              order: loadOrders ? null : order ?? _testOrder(id: 'order-00181'),
             ),
           ),
         ),
@@ -61,7 +67,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      buildApp(location: '/deliveries/new?order_id=route-order-9'),
+      buildApp(
+        location: '/deliveries/new?order_id=route-order-9',
+        order: _testOrder(id: 'route-order-9'),
+      ),
     );
 
     final orderIdField = tester.widget<TextField>(
@@ -71,11 +80,65 @@ void main() {
     expect(find.text('SO-2026-00181'), findsOneWidget);
   });
 
+  testWidgets('unknown requested order cannot fall back to another order', (
+    tester,
+  ) async {
+    final ordersController = OrdersController(
+      repository: _FakeOrdersRepository(),
+    );
+    addTearDown(ordersController.close);
+    await tester.pumpWidget(
+      buildApp(
+        location: '/deliveries/new?order_id=missing-order',
+        ordersController: ordersController,
+        loadOrders: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sales order not found'), findsOneWidget);
+    expect(find.textContaining('missing-order'), findsOneWidget);
+    expect(find.text('SO-OTHER-001'), findsNothing);
+    expect(find.text('other-customer-id'), findsNothing);
+    expect(find.text('OTHER-SKU'), findsNothing);
+    expect(find.byKey(const ValueKey('delivery-submit')), findsNothing);
+    expect(fulfillmentRepository.recorded, isFalse);
+    expect(
+      find.byKey(const ValueKey('delivery-orders-reload')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('delivery-not-found-orders-navigation')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('delivery-not-found-orders-navigation')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Reached orders'), findsOneWidget);
+  });
+
+  testWidgets('mismatched supplied order cannot be submitted', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        location: '/deliveries/new?order_id=missing-order',
+        order: _testOrder(id: 'order-00181'),
+      ),
+    );
+
+    expect(find.text('Sales order not found'), findsOneWidget);
+    expect(find.text('SO-2026-00181'), findsNothing);
+    expect(find.byKey(const ValueKey('delivery-submit')), findsNothing);
+    expect(fulfillmentRepository.recorded, isFalse);
+  });
+
   testWidgets('validates remaining quantity and confirms immutable recording', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1200));
-    await tester.pumpWidget(buildApp());
+    await tester.pumpWidget(
+      buildApp(location: '/deliveries/new?order_id=order-00181'),
+    );
 
     final firstLineField = find.byKey(const ValueKey('delivery-qty-SKU-1042'));
     await tester.ensureVisible(firstLineField);
@@ -113,6 +176,7 @@ void main() {
 
     await tester.tap(find.text('Record delivery permanently'));
     await tester.pumpAndSettle();
+    expect(fulfillmentRepository.recordedOrderId, 'order-00181');
     expect(
       find.text('Delivery DEL-TEST-001 was recorded successfully.'),
       findsOneWidget,
@@ -179,6 +243,7 @@ DeliveryOrderData _testOrder({required String id}) {
 
 class _FakeFulfillmentRepository implements FulfillmentRepository {
   bool recorded = false;
+  String? recordedOrderId;
 
   @override
   Future<ApiResult<Delivery>> get(String id, {RequestContext? context}) async {
@@ -215,6 +280,7 @@ class _FakeFulfillmentRepository implements FulfillmentRepository {
     RequestContext? context,
   }) async {
     recorded = true;
+    recordedOrderId = orderId;
     return ApiSuccess(
       Delivery(
         id: 'delivery-001',
@@ -224,4 +290,44 @@ class _FakeFulfillmentRepository implements FulfillmentRepository {
       ),
     );
   }
+}
+
+class _FakeOrdersRepository implements OrdersRepository {
+  @override
+  Future<ApiResult<PageResult<SalesOrder>>> list({
+    int page = 1,
+    int pageSize = 20,
+    String? status,
+    RequestContext? context,
+  }) async {
+    return ApiSuccess(
+      PageResult<SalesOrder>(
+        items: const [
+          SalesOrder(
+            id: 'another-order',
+            customerId: 'other-customer-id',
+            orderNumber: 'SO-OTHER-001',
+            currency: 'YER',
+            orderStatus: OrderStatus.confirmed,
+            invoicingPolicy: InvoicingPolicy.delivered,
+            lines: [
+              OrderLine(
+                id: 'other-line',
+                productId: 'OTHER-SKU',
+                orderedQuantity: '10',
+                deliveredQuantity: '6',
+                unitPrice: '1',
+              ),
+            ],
+          ),
+        ],
+        page: page,
+        pageSize: pageSize,
+        total: 1,
+      ),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
